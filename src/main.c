@@ -30,7 +30,13 @@ int parse_command(char *line, char *args[])
         {
             if(quote != '\0')
             {
-                if(*p == quote)
+                if(quote == '"' && *p == '\\' && 
+                    (p[1] == '"' || p[1] == '\\'))
+                {
+                    p++;
+                    *write++ = *p++;
+                }
+                else if(*p == quote)
                 {
                     quote = '\0';
                     p++;
@@ -41,7 +47,17 @@ int parse_command(char *line, char *args[])
             }
             else
             {
-                if(*p == '"' || *p == '\'')
+                if(*p == '\\' && p[1] == '\0')
+                {
+                    fprintf(stderr, "cinder: trailing escape character\n");
+                    return -1;
+                }
+                else if (*p == '\\' && p[1] != '\0')
+                {
+                    p++;
+                    *write++ = *p++;
+                }
+                else if(*p == '"' || *p == '\'')
                 {
                     quote = *p;
                     p++;
