@@ -6,6 +6,7 @@
 #include<sys/types.h>
 #include<sys/wait.h>
 #include<unistd.h>
+#include<signal.h>
 
 
 int parse_command(char *line, char *args[])
@@ -141,6 +142,8 @@ void execute_command(int argc, char *args[])
 
     if(pid == 0)
     {
+        signal(SIGINT, SIG_DFL);
+
         execvp(args[0], args);
         perror("cinder");
         exit(EXIT_FAILURE);
@@ -202,6 +205,8 @@ int handle_builtin(int argc, char* args[]){
 
 int main(void)
 {
+    signal(SIGINT, SIG_IGN);
+
     char *line = NULL;
     size_t capacity = 0;
     ssize_t length;
