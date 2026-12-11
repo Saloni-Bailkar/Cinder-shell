@@ -120,9 +120,8 @@ int parse_command(char *line, char *args[])
 }
 
 
-void execute_command(char* line)
+void execute_command(int argc, char *args[])
 {
-    char *args[64];
     //int i = 0;
 
     // char *token = strtok(line, " \t");
@@ -134,15 +133,9 @@ void execute_command(char* line)
 
     // args[i] = NULL;
 
-    int argc = parse_command(line, args);
-
-    if(argc == -1){
-        fprintf(stderr, "cinder: unmatched quotes\n");
+    if(argc == 0 || args[0] == NULL){
         return;
     }
-
-    if(args[0] == NULL)
-        return;
 
     pid_t pid = fork();
 
@@ -162,17 +155,26 @@ void execute_command(char* line)
     }
 }
 
-int handle_builtin(char* line){
+int handle_builtin(int argc, char* args[]){
 
-    char *token = strtok(line, " \t");
+    // char *token = strtok(line, " \t");
 
-    if(token == NULL)
+    // if(token == NULL)
+    //     return 1;
+
+    if(argc == 0){
         return 1;
+    }
 
-    if(strcmp(token , "cd") == 0)
+    if(strcmp(args[0] , "cd") == 0)
     {
+        if(argc > 2){
+            fprintf(stderr, "cinder: cd: too many arguments\n");
+            return 1;
+        }
 
-        char *path = strtok(NULL, " \t");
+        //char *path = strtok(NULL, " \t");
+        char *path = args[1];
 
         if(path == NULL || strcmp(path, "~") == 0)
         {
@@ -182,7 +184,7 @@ int handle_builtin(char* line){
             if(path == NULL)
             {
 
-                fprintf(stderr, "cinder: cd: missing path\n");
+                fprintf(stderr, "cinder: cd: HOME not set\n");
                 return 1;
             }
         }
@@ -241,23 +243,24 @@ int main(void)
 
         if(line[0] != '\0')
         {
-            // printf("You entered: %s\n", line);
-            // execute_command(line);
 
-            char *command = strdup(line);
+            char *args[64];
 
-            if(command == NULL)
-            {
-                perror("cinder: strdup");
+            int argc = parse_command(line, args);
+
+            if(argc == -1){
+                fprintf(stderr, "cinder: invalid command syntax\n");
                 continue;
             }
 
-            int handled = handle_builtin(command);
-            free(command);
+            if(argc == 0)
+                continue;
+
+            int handled = handle_builtin(argc, args);
 
             if(!handled)
             {         // 1 : builtin  0: external
-                    execute_command(line);
+                    execute_command(argc, args);
             }
         }
     }
