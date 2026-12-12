@@ -7,13 +7,54 @@
 #include<sys/wait.h>
 #include<unistd.h>
 #include<signal.h>
+#include<ctype.h>
 
 
-int parse_command(char *line, char *args[])
+int ensure_capacity(char **output, size_t *capacity, size_t required)
+{
+    if(required <= *capacity)
+        return 0;
+
+    size_t new_capacity = *capacity;
+
+    while (new_capacity < required)
+    {
+        new_capacity *= 2;
+    }
+
+    char *temp = realloc(*output, new_capacity);
+
+    if(temp == NULL){
+        return -1;
+    }
+
+    *output = temp;
+    *capacity = new_capacity;
+
+    return (0);
+}
+
+
+int parse_command(char *line, char *args[], char **storage)
 {
     int argc = 0;
+    size_t arg_offsets[64];
+    *storage = NULL;
     char *p = line;
-    char *write = line;
+    //char *write = line;
+
+    size_t capacity = strlen(line) + 1;
+    char *output = malloc(capacity);
+
+    if(output == NULL)
+    {
+        perror("cinder: malloc");
+        return -1;
+    }
+
+    //char *write = output;
+
+    size_t write_pos = 0;
 
     while(*p != '\0' && argc < 63)
     {
@@ -23,7 +64,8 @@ int parse_command(char *line, char *args[])
         if(*p == '\0')
             break;
 
-        args[argc] = write;
+        //args[argc] = write;   rebuilding later
+        arg_offsets[argc] = write_pos;
 
         char quote = '\0';
 
@@ -35,15 +77,83 @@ int parse_command(char *line, char *args[])
                     (p[1] == '"' || p[1] == '\\'))
                 {
                     p++;
-                    *write++ = *p++;
+
+                    if(ensure_capacity(&output, &capacity, write_pos+2) != 0)
+                    {
+                        free(output);
+                        return -1;
+                    }
+
+                    output[write_pos++] = *p++;
+                }
+                else if(quote == '"' && *p == '$')
+                {
+                    p++;
+
+                    const char *name_start = p;
+
+                    if(isalpha((unsigned char)*p) || *p == '_')
+                    {
+                        while(isalnum((unsigned char)*p) || *p == '_')
+                            p++;
+
+                        size_t name_len = p - name_start;
+
+                        char *name = malloc(name_len + 1);
+
+                        if(name == NULL)
+                        {
+                            perror("cinder: malloc");
+                            free(output);
+                            return -1;
+                        }
+
+                        memcpy(name, name_start, name_len);
+                        name[name_len] = '\0';
+
+                        const char* value = getenv(name);
+                        free(name);
+
+                        if(value != NULL)
+                        {
+                            size_t value_len = strlen(value);
+
+                            if(ensure_capacity(&output, &capacity, write_pos + value_len + 1) != 0)
+                            {
+                                free(output);
+                                return -1;
+                            }
+
+                            memcpy(output + write_pos, value, value_len);
+                            write_pos += value_len;
+                        }
+                    }
+                    else
+                    {
+                        if(ensure_capacity(&output, &capacity, write_pos + 2) != 0)
+                        {
+                            free(output);
+                        
+                            return -1;
+                        }
+
+                        output[write_pos++] = '$';
+                    } 
                 }
                 else if(*p == quote)
                 {
                     quote = '\0';
                     p++;
                 }
-                else{
-                    *write++ = *p++;
+                else
+                {
+                    if(ensure_capacity(&output, &capacity, write_pos+2) != 0)
+                    {
+                        free(output);
+                        return -1;
+                    }
+
+                    output[write_pos++] = *p++;
                 }
             }
             else
@@ -51,12 +161,20 @@ int parse_command(char *line, char *args[])
                 if(*p == '\\' && p[1] == '\0')
                 {
                     fprintf(stderr, "cinder: trailing escape character\n");
+                    free(output);
                     return -1;
                 }
                 else if (*p == '\\' && p[1] != '\0')
                 {
                     p++;
-                    *write++ = *p++;
+
+                    if(ensure_capacity(&output, &capacity, write_pos+2) != 0)
+                    {
+                        free(output);
+                        return -1;
+                    }
+
+                    output[write_pos++] = *p++;
                 }
                 else if(*p == '"' || *p == '\'')
                 {
@@ -67,14 +185,72 @@ int parse_command(char *line, char *args[])
                 {
                     break;
                 }
+                else if(*p == '$')
+                {
+                    p++;
+
+                    const char *name_start = p;
+
+                    if(isalpha((unsigned char)*p) || *p == '_')
+                    {
+                        while(isalnum((unsigned char)*p) || *p == '_')
+                            p++;
+                        
+                        size_t name_len = p - name_start;
+                        char *name = malloc(name_len + 1);
+
+                        if(name == NULL)
+                        {
+                            perror("cinder: malloc");
+                            free(output);
+                            return -1;
+                        }
+
+                        memcpy(name, name_start, name_len);
+                        name[name_len] = '\0';
+
+                        const char *value = getenv(name);
+                        free(name);
+
+                        if(value != NULL)
+                        {
+                            size_t value_len = strlen(value);
+
+                            if(ensure_capacity(&output, &capacity, write_pos + value_len + 1) != 0)
+                            {
+                                free(output);
+                                return -1;
+                            }
+
+                            memcpy(output + write_pos, value, value_len);
+                            write_pos += value_len;
+                        }
+                    }
+                    else
+                    {
+                        if(ensure_capacity(&output, &capacity, write_pos + 2) != 0)
+                        {
+                            free(output);
+                            return -1;
+                        }
+
+                        output[write_pos++] = '$';
+                    }
+                }
                 else
                 {
-                    *write++ = *p++;
+                    if(ensure_capacity(&output, &capacity, write_pos+2) != 0)
+                    {
+                        free(output);
+                        return -1;
+                    }
+                    output[write_pos++] = *p++;
                 }
             }
         }
 
         if(quote != '\0'){
+            free(output);
             return -1;
         }
 
@@ -82,7 +258,14 @@ int parse_command(char *line, char *args[])
             p++;
         }
 
-        *write++ = '\0';
+        //*write++ = '\0';
+        if(ensure_capacity(&output, &capacity, write_pos+1) != 0)
+                    {
+                        free(output);
+                        return -1;
+                    }
+
+        output[write_pos++] = '\0';
         argc++;
 
 
@@ -115,7 +298,13 @@ int parse_command(char *line, char *args[])
         // }
     }
 
+    for(int i = 0; i < argc; i++)
+    {
+        args[i] = output + arg_offsets[i];
+    }
+
     args[argc] = NULL;
+    *storage = output;
     return argc;
 
 }
@@ -202,7 +391,6 @@ int handle_builtin(int argc, char* args[]){
 }
 
 
-
 int main(void)
 {
     signal(SIGINT, SIG_IGN);
@@ -250,8 +438,9 @@ int main(void)
         {
 
             char *args[64];
+            char *storage = NULL;
 
-            int argc = parse_command(line, args);
+            int argc = parse_command(line, args, &storage);
 
             if(argc == -1){
                 fprintf(stderr, "cinder: invalid command syntax\n");
@@ -259,7 +448,10 @@ int main(void)
             }
 
             if(argc == 0)
+            {
+                free(storage);
                 continue;
+            }
 
             int handled = handle_builtin(argc, args);
 
@@ -267,6 +459,8 @@ int main(void)
             {         // 1 : builtin  0: external
                     execute_command(argc, args);
             }
+
+            free(storage);
         }
     }
 
