@@ -412,6 +412,22 @@ int handle_builtin(int argc, char* args[]){
         return 1;
     }
 
+    if(strcmp(args[0], "unset") == 0)
+    {
+        if(argc != 2)
+        {
+            fprintf(stderr, "cinder: unset: expected variable name\n");
+            return 1;
+        }
+
+        if(unsetenv(args[1]) != 0)
+        {
+            perror("cinder: unset");
+        }
+
+        return 1;
+    }
+
     return (0);
 }
 
