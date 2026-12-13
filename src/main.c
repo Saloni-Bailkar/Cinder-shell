@@ -387,6 +387,31 @@ int handle_builtin(int argc, char* args[]){
         return 1;
     }
 
+    if(strcmp(args[0], "export") == 0)
+    {
+        if(argc != 2)
+        {
+            fprintf(stderr, "cinder: export: expected NAME=value\n");
+            return 1;
+        }
+
+        char *equal = strchr(args[1], '=');
+
+        if(equal == NULL)
+        {
+            fprintf(stderr, "cinder: export: expected NAME=value\n");
+            return 1;
+        }
+
+        *equal = '\0';
+
+        if(setenv(args[1], equal + 1, 1) != 0)
+        {
+            perror("cinder: export");
+        }
+        return 1;
+    }
+
     return (0);
 }
 
