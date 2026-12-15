@@ -457,6 +457,29 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count)
         return 1;
     }
 
+    if(strcmp(args[0], "help") == 0)
+    {
+        if(argc > 1)
+        {
+            fprintf(stderr, "cinder: help: too many arguments\n");
+            return 1;
+        }
+
+        printf("Cinder Shell - Available Commands\n\n");
+
+        printf("cd       Change the current directory\n");
+        printf("pwd      Print the current directory\n");
+        printf("echo     Display text\n");
+        printf("clear    Clear the terminal\n");
+        printf("export   Set an environment variable\n");
+        printf("unset    Remove an environment variable\n");
+        printf("history  Display command history\n");
+        printf("help     Display available commands\n");
+        printf("exit     Exit Cinder\n");
+
+        return 1;
+    }
+
     if(strcmp(args[0], "export") == 0)
     {
         if(argc != 2)
