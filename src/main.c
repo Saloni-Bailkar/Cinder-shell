@@ -9,6 +9,9 @@
 #include<signal.h>
 #include<ctype.h>
 
+#define HISTORY_LIMIT 100
+
+
 
 int ensure_capacity(char **output, size_t *capacity, size_t required)
 {
@@ -347,7 +350,8 @@ void execute_command(int argc, char *args[])
     }
 }
 
-int handle_builtin(int argc, char* args[]){
+int handle_builtin(int argc, char* args[], char *history[], int history_count)
+{
 
     // char *token = strtok(line, " \t");
 
@@ -383,6 +387,72 @@ int handle_builtin(int argc, char* args[]){
 
         if(chdir(path) != 0)
             perror("cinder: cd");
+
+        return 1;
+    }
+
+    if(strcmp(args[0], "pwd") == 0)
+    {
+
+        if(argc > 1)
+        {
+            fprintf(stderr, "cinder: pwd: too many arguments\n");
+            return 1;
+        }
+
+        char cwd[4096];
+
+        if(getcwd(cwd, sizeof(cwd)) == NULL)
+        {
+            perror("cinder: pwd");
+            return 1;
+        }
+
+        printf("%s\n", cwd);
+        return 1;
+    }
+
+    if(strcmp(args[0], "echo") == 0)
+    {
+        for(int i = 1; i < argc; i++)
+        {
+            printf("%s", args[i]);
+
+            if(i < argc - 1)
+            {
+                printf(" ");
+            }
+        }
+        printf("\n");
+        return 1;
+    }
+
+    if(strcmp(args[0], "clear") == 0)
+    {
+        if(argc > 1)
+        {
+            fprintf(stderr, "cinder: clear: too many arguments\n");
+            return 1;
+        }
+
+        printf("\033[2J\033[3J\033[H");
+        fflush(stdout);
+
+        return 1;
+    }
+
+    if(strcmp(args[0], "history") == 0)
+    {
+        if(argc > 1)
+        {
+            fprintf(stderr, "cinder: history: too many arguments\n");
+            return 1;
+        }
+
+        for(int i = 0; i < history_count; i++)
+        {
+            printf("%d  %s\n", i + 1, history[i]);
+        }
 
         return 1;
     }
@@ -440,6 +510,9 @@ int main(void)
     size_t capacity = 0;
     ssize_t length;
 
+    char *history[HISTORY_LIMIT] = {NULL};
+    int history_count = 0;
+
     int exit_status = 0;
 
     while(1)
@@ -477,6 +550,25 @@ int main(void)
 
         if(line[0] != '\0')
         {
+            char *command = strdup(line);
+
+            if(command == NULL)
+            {
+                perror("cinder: history");
+            }
+            else
+            {
+                if(history_count == HISTORY_LIMIT)
+                {
+                    free(history[0]);
+
+                    memmove(history, history + 1, (HISTORY_LIMIT - 1) * sizeof(char*));
+
+                    history_count--;
+                }
+
+                history[history_count++] = command;
+            }
 
             char *args[64];
             char *storage = NULL;
@@ -494,7 +586,7 @@ int main(void)
                 continue;
             }
 
-            int handled = handle_builtin(argc, args);
+            int handled = handle_builtin(argc, args, history, history_count);
 
             if(!handled)
             {         // 1 : builtin  0: external
@@ -503,6 +595,11 @@ int main(void)
 
             free(storage);
         }
+    }
+
+    for(int i = 0; i < history_count; i++)
+    {
+        free(history[i]);
     }
 
     free(line);
