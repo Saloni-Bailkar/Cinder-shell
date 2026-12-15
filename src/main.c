@@ -482,6 +482,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count)
 
     if(strcmp(args[0], "export") == 0)
     {
+        
         if(argc != 2)
         {
             fprintf(stderr, "cinder: export: expected NAME=value\n");
