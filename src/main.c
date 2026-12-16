@@ -371,6 +371,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
 
         //char *path = strtok(NULL, " \t");
         char *path = NULL;
+        char *expanded_path = NULL;
         int print_directory = 0;
 
         if(argc == 1 || strcmp(args[1], "~") == 0)
@@ -398,6 +399,33 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
         else
         {
             path = args[1];
+
+            if(path[0] == '~' && path[1] == '/')
+            {
+                char *home = getenv("HOME");
+
+                if(home == NULL)
+                {
+                    fprintf(stderr, "cinder: cd: Home not set\n");
+                    return 1;
+                }
+
+                size_t home_length = strlen(home);
+                size_t suffix_length = strlen(path + 1);
+
+                expanded_path = malloc(home_length + suffix_length + 1);
+
+                if(expanded_path == NULL)
+                {
+                    perror("cinder: cd");
+                    return 1;
+                }
+
+                memcpy(expanded_path, home, home_length);
+                memcpy(expanded_path + home_length, path + 1, suffix_length + 1);
+
+                path = expanded_path;
+            }
         }
         
         char *current_directory = getcwd(NULL, 0);
@@ -405,6 +433,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
         if(current_directory == NULL)
         {
             perror("cinder: cd");
+            free(expanded_path);
             return 1;
         }
 
@@ -412,8 +441,11 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
         {
             perror("cinder: cd");
             free(current_directory);
+            free(expanded_path);
             return 1;
         }
+
+        free(expanded_path);    
 
         free(*old_directory);
         *old_directory = current_directory;
