@@ -350,7 +350,7 @@ void execute_command(int argc, char *args[])
     }
 }
 
-int handle_builtin(int argc, char* args[], char *history[], int history_count)
+int handle_builtin(int argc, char* args[], char *history[], int history_count, char **old_directory)
 {
 
     // char *token = strtok(line, " \t");
@@ -370,11 +370,11 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count)
         }
 
         //char *path = strtok(NULL, " \t");
-        char *path = args[1];
+        char *path = NULL;
+        int print_directory = 0;
 
-        if(path == NULL || strcmp(path, "~") == 0)
+        if(argc == 1 || strcmp(args[1], "~") == 0)
         {
-
             path = getenv("HOME");
 
             if(path == NULL)
@@ -384,9 +384,59 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count)
                 return 1;
             }
         }
+        else if(strcmp(args[1], "-") == 0)
+        {
+            if(*old_directory == NULL)
+            {
+                fprintf(stderr, "cinder: cd: OLDPWD not set\n");
+                return 1;
+            }
+
+            path = *old_directory;
+            print_directory = 1;
+        }
+        else
+        {
+            path = args[1];
+        }
+        
+        char *current_directory = getcwd(NULL, 0);
+
+        if(current_directory == NULL)
+        {
+            perror("cinder: cd");
+            return 1;
+        }
 
         if(chdir(path) != 0)
+        {
             perror("cinder: cd");
+            free(current_directory);
+            return 1;
+        }
+
+        free(*old_directory);
+        *old_directory = current_directory;
+
+        if(setenv("OLDPWD", *old_directory, 1) != 0)
+        {
+            perror("cinder: cd: OLDPWD");
+        }
+
+        if(print_directory)
+        {
+            char *new_directory = getcwd(NULL, 0);
+
+            if(new_directory == NULL)
+            {
+                perror("cinder: cd");
+            }
+            else
+            {
+                printf("%s\n", new_directory);
+                free(new_directory);
+            }
+        }
 
         return 1;
     }
@@ -534,10 +584,23 @@ int main(void)
     size_t capacity = 0;
     ssize_t length;
 
+    int exit_status = 0;
+
     char *history[HISTORY_LIMIT] = {NULL};
     int history_count = 0;
+    char *old_directory = NULL;
+    char *initial_old_directory = getenv("OLDPWD");
 
-    int exit_status = 0;
+    if(initial_old_directory != NULL)
+    {
+        old_directory = strdup(initial_old_directory);
+
+        if(old_directory == NULL)
+        {
+            perror("cinder: OLDPWD");
+        }
+    }
+    
 
     while(1)
     {
@@ -610,7 +673,7 @@ int main(void)
                 continue;
             }
 
-            int handled = handle_builtin(argc, args, history, history_count);
+            int handled = handle_builtin(argc, args, history, history_count, &old_directory);
 
             if(!handled)
             {         // 1 : builtin  0: external
@@ -626,6 +689,7 @@ int main(void)
         free(history[i]);
     }
 
+    free(old_directory);
     free(line);
     return exit_status;
 }
