@@ -8,6 +8,7 @@
 #include<unistd.h>
 #include<signal.h>
 #include<ctype.h>
+#include<errno.h>
 
 #define HISTORY_LIMIT 100
 
@@ -38,7 +39,7 @@ int ensure_capacity(char **output, size_t *capacity, size_t required)
 }
 
 
-int parse_command(char *line, char *args[], char **storage)
+int parse_command(char *line, char *args[], char **storage, int last_status)
 {
     int argc = 0;
     size_t arg_offsets[64];
@@ -93,55 +94,81 @@ int parse_command(char *line, char *args[], char **storage)
                 {
                     p++;
 
-                    const char *name_start = p;
-
-                    if(isalpha((unsigned char)*p) || *p == '_')
+                    if(*p == '?')
                     {
-                        while(isalnum((unsigned char)*p) || *p == '_')
-                            p++;
+                        p++;
 
-                        size_t name_len = p - name_start;
+                        char status_text[12];
+                        int status_length = snprintf(status_text, sizeof(status_text), "%d", last_status);
 
-                        char *name = malloc(name_len + 1);
-
-                        if(name == NULL)
+                        if(status_length < 0)
                         {
-                            perror("cinder: malloc");
                             free(output);
                             return -1;
                         }
 
-                        memcpy(name, name_start, name_len);
-                        name[name_len] = '\0';
-
-                        const char* value = getenv(name);
-                        free(name);
-
-                        if(value != NULL)
+                        if(ensure_capacity(&output, &capacity, write_pos + (size_t)status_length + 1) != 0)
                         {
-                            size_t value_len = strlen(value);
+                            free(output);
+                            return -1;
+                        }
 
-                            if(ensure_capacity(&output, &capacity, write_pos + value_len + 1) != 0)
+                        memcpy(output + write_pos, status_text, (size_t)status_length);
+                        write_pos += (size_t)status_length;
+                    }
+                    else
+                    {
+
+                        const char *name_start = p;
+
+                        if(isalpha((unsigned char)*p) || *p == '_')
+                        {
+                            while(isalnum((unsigned char)*p) || *p == '_')
+                                p++;
+
+                            size_t name_len = p - name_start;
+
+                            char *name = malloc(name_len + 1);
+
+                            if(name == NULL)
                             {
+                                perror("cinder: malloc");
                                 free(output);
                                 return -1;
                             }
 
-                            memcpy(output + write_pos, value, value_len);
-                            write_pos += value_len;
-                        }
-                    }
-                    else
-                    {
-                        if(ensure_capacity(&output, &capacity, write_pos + 2) != 0)
-                        {
-                            free(output);
-                        
-                            return -1;
-                        }
+                            memcpy(name, name_start, name_len);
+                            name[name_len] = '\0';
 
-                        output[write_pos++] = '$';
-                    } 
+                            const char* value = getenv(name);
+                            free(name);
+
+                            if(value != NULL)
+                            {
+                                size_t value_len = strlen(value);
+
+                                if(ensure_capacity(&output, &capacity, write_pos + value_len + 1) != 0)
+                                {
+                                    free(output);
+                                    return -1;
+                                }
+
+                                memcpy(output + write_pos, value, value_len);
+                                write_pos += value_len;
+                            }
+                        }
+                        else
+                        {
+                            if(ensure_capacity(&output, &capacity, write_pos + 2) != 0)
+                            {
+                                free(output);
+                            
+                                return -1;
+                            }
+
+                            output[write_pos++] = '$';
+                        } 
+                    }
                 }
                 else if(*p == quote)
                 {
@@ -191,53 +218,81 @@ int parse_command(char *line, char *args[], char **storage)
                 else if(*p == '$')
                 {
                     p++;
-
-                    const char *name_start = p;
-
-                    if(isalpha((unsigned char)*p) || *p == '_')
+                    
+                    if(*p == '?')
                     {
-                        while(isalnum((unsigned char)*p) || *p == '_')
-                            p++;
-                        
-                        size_t name_len = p - name_start;
-                        char *name = malloc(name_len + 1);
-
-                        if(name == NULL)
+                        p++;
+                    
+                        char status_text[12];
+                        int status_length = snprintf(status_text, sizeof(status_text),
+                                                     "%d", last_status);
+                    
+                        if(status_length < 0)
                         {
-                            perror("cinder: malloc");
                             free(output);
                             return -1;
                         }
-
-                        memcpy(name, name_start, name_len);
-                        name[name_len] = '\0';
-
-                        const char *value = getenv(name);
-                        free(name);
-
-                        if(value != NULL)
+                    
+                        if(ensure_capacity(&output, &capacity,
+                                           write_pos + (size_t)status_length + 1) != 0)
                         {
-                            size_t value_len = strlen(value);
+                            free(output);
+                            return -1;
+                        }
+                    
+                        memcpy(output + write_pos, status_text, (size_t)status_length);
+                        write_pos += (size_t)status_length;
+                    }
+                    else
+                    {
 
-                            if(ensure_capacity(&output, &capacity, write_pos + value_len + 1) != 0)
+                        const char *name_start = p;
+
+                        if(isalpha((unsigned char)*p) || *p == '_')
+                        {
+                            while(isalnum((unsigned char)*p) || *p == '_')
+                                p++;
+
+                            size_t name_len = p - name_start;
+                            char *name = malloc(name_len + 1);
+
+                            if(name == NULL)
+                            {
+                                perror("cinder: malloc");
+                                free(output);
+                                return -1;
+                            }
+
+                            memcpy(name, name_start, name_len);
+                            name[name_len] = '\0';
+
+                            const char *value = getenv(name);
+                            free(name);
+
+                            if(value != NULL)
+                            {
+                                size_t value_len = strlen(value);
+
+                                if(ensure_capacity(&output, &capacity, write_pos + value_len + 1) != 0)
+                                {
+                                    free(output);
+                                    return -1;
+                                }
+
+                                memcpy(output + write_pos, value, value_len);
+                                write_pos += value_len;
+                            }
+                        }
+                        else
+                        {
+                            if(ensure_capacity(&output, &capacity, write_pos + 2) != 0)
                             {
                                 free(output);
                                 return -1;
                             }
 
-                            memcpy(output + write_pos, value, value_len);
-                            write_pos += value_len;
+                            output[write_pos++] = '$';
                         }
-                    }
-                    else
-                    {
-                        if(ensure_capacity(&output, &capacity, write_pos + 2) != 0)
-                        {
-                            free(output);
-                            return -1;
-                        }
-
-                        output[write_pos++] = '$';
                     }
                 }
                 else
@@ -313,7 +368,7 @@ int parse_command(char *line, char *args[], char **storage)
 }
 
 
-void execute_command(int argc, char *args[])
+int execute_command(int argc, char *args[])
 {
     //int i = 0;
 
@@ -326,8 +381,9 @@ void execute_command(int argc, char *args[])
 
     // args[i] = NULL;
 
-    if(argc == 0 || args[0] == NULL){
-        return;
+    if(argc == 0 || args[0] == NULL)
+    {
+        return 0;
     }
 
     pid_t pid = fork();
@@ -337,22 +393,47 @@ void execute_command(int argc, char *args[])
         signal(SIGINT, SIG_DFL);
 
         execvp(args[0], args);
+
         perror("cinder");
-        exit(EXIT_FAILURE);
+        _exit(127);
     }
     else if(pid > 0)
     {
-        waitpid(pid, NULL, 0);
+        int status;
+
+        while(waitpid(pid, &status, 0) == -1)
+        {
+            if(errno == EINTR)
+            {
+                continue;
+            }
+
+            perror("cinder: waitpid");
+            return 1;
+        }
+
+        if(WIFEXITED(status))
+        {
+            return WEXITSTATUS(status);
+        }
+
+        if(WIFSIGNALED(status))
+        {
+            return 128 + WTERMSIG(status);
+        }
+
+        return 1;
     }
     else
     {
-        perror("fork");
+        perror("cinder: fork");
+        return 1;
     }
 }
 
-int handle_builtin(int argc, char* args[], char *history[], int history_count, char **old_directory)
+int handle_builtin(int argc, char* args[], char *history[], int history_count, char **old_directory, int *command_status)
 {
-
+    *command_status = 0;
     // char *token = strtok(line, " \t");
 
     // if(token == NULL)
@@ -366,6 +447,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
     {
         if(argc > 2){
             fprintf(stderr, "cinder: cd: too many arguments\n");
+            *command_status = 1;
             return 1;
         }
 
@@ -382,6 +464,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
             {
 
                 fprintf(stderr, "cinder: cd: HOME not set\n");
+                *command_status = 1;
                 return 1;
             }
         }
@@ -390,6 +473,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
             if(*old_directory == NULL)
             {
                 fprintf(stderr, "cinder: cd: OLDPWD not set\n");
+                *command_status = 1;
                 return 1;
             }
 
@@ -407,6 +491,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
                 if(home == NULL)
                 {
                     fprintf(stderr, "cinder: cd: Home not set\n");
+                    *command_status = 1;
                     return 1;
                 }
 
@@ -418,6 +503,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
                 if(expanded_path == NULL)
                 {
                     perror("cinder: cd");
+                    *command_status = 1;
                     return 1;
                 }
 
@@ -434,6 +520,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
         {
             perror("cinder: cd");
             free(expanded_path);
+            *command_status = 1;
             return 1;
         }
 
@@ -442,6 +529,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
             perror("cinder: cd");
             free(current_directory);
             free(expanded_path);
+            *command_status = 1;
             return 1;
         }
 
@@ -453,6 +541,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
         if(setenv("OLDPWD", *old_directory, 1) != 0)
         {
             perror("cinder: cd: OLDPWD");
+            *command_status = 1;
         }
 
         if(print_directory)
@@ -462,6 +551,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
             if(new_directory == NULL)
             {
                 perror("cinder: cd");
+                *command_status = 1;
             }
             else
             {
@@ -479,6 +569,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
         if(argc > 1)
         {
             fprintf(stderr, "cinder: pwd: too many arguments\n");
+            *command_status = 1;
             return 1;
         }
 
@@ -487,6 +578,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
         if(getcwd(cwd, sizeof(cwd)) == NULL)
         {
             perror("cinder: pwd");
+            *command_status = 1;
             return 1;
         }
 
@@ -514,6 +606,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
         if(argc > 1)
         {
             fprintf(stderr, "cinder: clear: too many arguments\n");
+            *command_status = 1;
             return 1;
         }
 
@@ -528,6 +621,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
         if(argc > 1)
         {
             fprintf(stderr, "cinder: history: too many arguments\n");
+            *command_status = 1;
             return 1;
         }
 
@@ -544,6 +638,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
         if(argc > 1)
         {
             fprintf(stderr, "cinder: help: too many arguments\n");
+            *command_status = 1;
             return 1;
         }
 
@@ -568,6 +663,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
         if(argc != 2)
         {
             fprintf(stderr, "cinder: export: expected NAME=value\n");
+            *command_status = 1;
             return 1;
         }
 
@@ -576,6 +672,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
         if(equal == NULL)
         {
             fprintf(stderr, "cinder: export: expected NAME=value\n");
+            *command_status = 1;
             return 1;
         }
 
@@ -584,6 +681,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
         if(setenv(args[1], equal + 1, 1) != 0)
         {
             perror("cinder: export");
+            *command_status = 1;
         }
         return 1;
     }
@@ -593,12 +691,14 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
         if(argc != 2)
         {
             fprintf(stderr, "cinder: unset: expected variable name\n");
+            *command_status = 1;
             return 1;
         }
 
         if(unsetenv(args[1]) != 0)
         {
             perror("cinder: unset");
+            *command_status = 1;
         }
 
         return 1;
@@ -617,6 +717,8 @@ int main(void)
     ssize_t length;
 
     int exit_status = 0;
+    int last_status = 0;
+    int command_status = 0;
 
     char *history[HISTORY_LIMIT] = {NULL};
     int history_count = 0;
@@ -692,7 +794,7 @@ int main(void)
             char *args[64];
             char *storage = NULL;
 
-            int argc = parse_command(line, args, &storage);
+            int argc = parse_command(line, args, &storage, last_status);
 
             if(argc == -1){
                 fprintf(stderr, "cinder: invalid command syntax\n");
@@ -705,11 +807,16 @@ int main(void)
                 continue;
             }
 
-            int handled = handle_builtin(argc, args, history, history_count, &old_directory);
+            int handled = handle_builtin(argc, args, history, history_count, &old_directory, &command_status);
 
-            if(!handled)
-            {         // 1 : builtin  0: external
-                    execute_command(argc, args);
+            if(handled)
+            {           
+                // 1 : builtin  0: external
+                last_status = command_status;
+            }
+            else
+            {        
+                    last_status = execute_command(argc, args);
             }
 
             free(storage);
