@@ -9,6 +9,7 @@
 #include<signal.h>
 #include<ctype.h>
 #include<errno.h>
+#include<stdint.h>
 
 #define HISTORY_LIMIT 100
 
@@ -19,16 +20,23 @@ int ensure_capacity(char **output, size_t *capacity, size_t required)
     if(required <= *capacity)
         return 0;
 
-    size_t new_capacity = *capacity;
+    size_t new_capacity = (*capacity == 0) ? 1 : *capacity;
 
     while (new_capacity < required)
     {
+        if(new_capacity > SIZE_MAX / 2)
+        {
+            new_capacity = required;
+            break;
+        }
+
         new_capacity *= 2;
     }
 
     char *temp = realloc(*output, new_capacity);
 
-    if(temp == NULL){
+    if(temp == NULL)
+    {
         return -1;
     }
 
@@ -53,7 +61,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
     if(output == NULL)
     {
         perror("cinder: malloc");
-        return -1;
+        return -2;
     }
 
     //char *write = output;
@@ -85,7 +93,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
                     if(ensure_capacity(&output, &capacity, write_pos+2) != 0)
                     {
                         free(output);
-                        return -1;
+                        return -2;
                     }
 
                     output[write_pos++] = *p++;
@@ -110,7 +118,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
                         if(ensure_capacity(&output, &capacity, write_pos + (size_t)status_length + 1) != 0)
                         {
                             free(output);
-                            return -1;
+                            return -2;
                         }
 
                         memcpy(output + write_pos, status_text, (size_t)status_length);
@@ -134,7 +142,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
                             {
                                 perror("cinder: malloc");
                                 free(output);
-                                return -1;
+                                return -2;
                             }
 
                             memcpy(name, name_start, name_len);
@@ -150,7 +158,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
                                 if(ensure_capacity(&output, &capacity, write_pos + value_len + 1) != 0)
                                 {
                                     free(output);
-                                    return -1;
+                                    return -2;
                                 }
 
                                 memcpy(output + write_pos, value, value_len);
@@ -163,7 +171,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
                             {
                                 free(output);
                             
-                                return -1;
+                                return -2;
                             }
 
                             output[write_pos++] = '$';
@@ -180,7 +188,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
                     if(ensure_capacity(&output, &capacity, write_pos+2) != 0)
                     {
                         free(output);
-                        return -1;
+                        return -2;
                     }
 
                     output[write_pos++] = *p++;
@@ -201,7 +209,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
                     if(ensure_capacity(&output, &capacity, write_pos+2) != 0)
                     {
                         free(output);
-                        return -1;
+                        return -2;
                     }
 
                     output[write_pos++] = *p++;
@@ -237,7 +245,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
                                            write_pos + (size_t)status_length + 1) != 0)
                         {
                             free(output);
-                            return -1;
+                            return -2;
                         }
                     
                         memcpy(output + write_pos, status_text, (size_t)status_length);
@@ -260,7 +268,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
                             {
                                 perror("cinder: malloc");
                                 free(output);
-                                return -1;
+                                return -2;
                             }
 
                             memcpy(name, name_start, name_len);
@@ -276,7 +284,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
                                 if(ensure_capacity(&output, &capacity, write_pos + value_len + 1) != 0)
                                 {
                                     free(output);
-                                    return -1;
+                                    return -2;
                                 }
 
                                 memcpy(output + write_pos, value, value_len);
@@ -288,7 +296,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
                             if(ensure_capacity(&output, &capacity, write_pos + 2) != 0)
                             {
                                 free(output);
-                                return -1;
+                                return -2;
                             }
 
                             output[write_pos++] = '$';
@@ -300,7 +308,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
                     if(ensure_capacity(&output, &capacity, write_pos+2) != 0)
                     {
                         free(output);
-                        return -1;
+                        return -2;
                     }
                     output[write_pos++] = *p++;
                 }
@@ -309,7 +317,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
 
         if(quote != '\0')
         {   
-            fprintf(stderr, "cinder: invalid command syntax\n");
+            fprintf(stderr, "cinder: unmatched quote\n");
             free(output);
             return -1;
         }
@@ -322,7 +330,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
         if(ensure_capacity(&output, &capacity, write_pos+1) != 0)
                     {
                         free(output);
-                        return -1;
+                        return -2;
                     }
 
         output[write_pos++] = '\0';
@@ -818,6 +826,13 @@ int main(void)
 
             if(argc == -1)
             {
+                last_status = 2;
+                continue;
+            }
+
+            if(argc == -2)
+            {
+                last_status = 1;
                 continue;
             }
 
