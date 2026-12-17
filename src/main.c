@@ -307,7 +307,9 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
             }
         }
 
-        if(quote != '\0'){
+        if(quote != '\0')
+        {   
+            fprintf(stderr, "cinder: invalid command syntax\n");
             free(output);
             return -1;
         }
@@ -394,8 +396,16 @@ int execute_command(int argc, char *args[])
 
         execvp(args[0], args);
 
+        int error = errno;
+
         perror("cinder");
-        _exit(127);
+
+        if(error == ENOENT)
+        {
+            _exit(127);
+        }
+
+        _exit(126);
     }
     else if(pid > 0)
     {
@@ -490,7 +500,7 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
 
                 if(home == NULL)
                 {
-                    fprintf(stderr, "cinder: cd: Home not set\n");
+                    fprintf(stderr, "cinder: cd: HOME not set\n");
                     *command_status = 1;
                     return 1;
                 }
@@ -538,26 +548,36 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
         free(*old_directory);
         *old_directory = current_directory;
 
+        /* Updating OLDPWD*/
         if(setenv("OLDPWD", *old_directory, 1) != 0)
         {
             perror("cinder: cd: OLDPWD");
             *command_status = 1;
         }
+        
+        char *new_directory = getcwd(NULL, 0);
 
-        if(print_directory)
+        if(new_directory == NULL)
         {
-            char *new_directory = getcwd(NULL, 0);
-
-            if(new_directory == NULL)
+            perror("cinder: cd");
+            *command_status = 1;
+        }
+        else
+        {
+            /* Updating PWD*/
+            if(setenv("PWD", new_directory, 1) != 0)
             {
-                perror("cinder: cd");
+                perror("cinder: cd: PWD");
                 *command_status = 1;
             }
-            else
+
+            /*Print only when using cd -*/
+            if(print_directory)
             {
-                printf("%s\n", new_directory);
-                free(new_directory);
+                printf("%s\n", new_directory);    
             }
+
+            free(new_directory);
         }
 
         return 1;
@@ -796,8 +816,8 @@ int main(void)
 
             int argc = parse_command(line, args, &storage, last_status);
 
-            if(argc == -1){
-                fprintf(stderr, "cinder: invalid command syntax\n");
+            if(argc == -1)
+            {
                 continue;
             }
 
