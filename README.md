@@ -142,13 +142,6 @@ make clean
 ```
 
 
-Run
-
-```bash
-./cinder
-```
-
-
 
 
 ## Project Status
