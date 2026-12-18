@@ -3,41 +3,20 @@
 #include "parser.h"
 #include "execution.h"
 #include "builtins.h"
+#include "signals.h"
 #include<stdio.h>
 #include<stdlib.h>
 #include<string.h>
 #include<sys/types.h>
-#include<sys/wait.h>
-#include<unistd.h>
-#include<signal.h>
-#include<ctype.h>
-#include<errno.h>
-#include<stdint.h>
 
 #define HISTORY_LIMIT 100
 
-volatile sig_atomic_t sigint_received = 0;
-
-/*signal handler for sigint*/
-void handle_sigint(int signal)
-{
-    (void)signal;
-
-    sigint_received = 1;
-    write(STDOUT_FILENO, "\n", 1);
-}
 
 
 int main(void)
 {
     // signal(SIGINT, SIG_IGN);
-    struct sigaction sa;
-
-    sa.sa_handler = handle_sigint;
-    sigemptyset(&sa.sa_mask);
-    sa.sa_flags = 0;
-
-    if(sigaction(SIGINT, &sa, NULL) == -1)
+    if(setup_signal_handling() == -1)
     {
         perror("cinder: sigaction");
         return 1;
