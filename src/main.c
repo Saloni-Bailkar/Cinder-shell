@@ -735,10 +735,32 @@ int handle_builtin(int argc, char* args[], char *history[], int history_count, c
     return (0);
 }
 
+volatile sig_atomic_t sigint_received = 0;
+
+/*signal handler for sigint*/
+void handle_sigint(int signal)
+{
+    (void)signal;
+
+    sigint_received = 1;
+    write(STDOUT_FILENO, "\n", 1);
+}
+
 
 int main(void)
 {
-    signal(SIGINT, SIG_IGN);
+    // signal(SIGINT, SIG_IGN);
+    struct sigaction sa;
+
+    sa.sa_handler = handle_sigint;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+
+    if(sigaction(SIGINT, &sa, NULL) == -1)
+    {
+        perror("cinder: sigaction");
+        return 1;
+    }
 
     char *line = NULL;
     size_t capacity = 0;
@@ -769,10 +791,24 @@ int main(void)
         printf("cinder> ");
         fflush(stdout);
 
+        sigint_received = 0;
+
         length = getline(&line, &capacity, stdin);
         if(length == -1)
         {
-            printf("\n");
+            if(sigint_received)
+            {
+                clearerr(stdin);
+                continue;
+            }
+
+            if(feof(stdin))
+            {
+                printf("\n");
+                break;
+            }
+
+            perror("cinder: getline");
             break;
         }
 
