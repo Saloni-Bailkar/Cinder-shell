@@ -1,0 +1,10 @@
+#ifndef PARSER_H
+#define PARSER_H
+
+#include<stddef.h>
+
+int ensure_capacity(char **output, size_t *capacity, size_t required);
+
+int parse_command(char *line, char *args[], char **storage, int last_status);
+
+#endif
