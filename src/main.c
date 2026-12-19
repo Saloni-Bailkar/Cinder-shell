@@ -11,11 +11,8 @@
 
 #define HISTORY_LIMIT 100
 
-
-
 int main(void)
 {
-    // signal(SIGINT, SIG_IGN);
     if(setup_signal_handling() == -1)
     {
         perror("cinder: sigaction");
@@ -117,8 +114,9 @@ int main(void)
 
             char *args[64];
             char *storage = NULL;
+            Redirection redirection = {NULL};
 
-            int argc = parse_command(line, args, &storage, last_status);
+            int argc = parse_command(line, args, &storage, last_status, &redirection);
 
             if(argc == -1)
             {
@@ -147,7 +145,7 @@ int main(void)
             }
             else
             {        
-                    last_status = execute_command(argc, args);
+                    last_status = execute_command(argc, args, &redirection);
             }
 
             free(storage);

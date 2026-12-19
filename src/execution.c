@@ -7,7 +7,7 @@
 #include <signal.h>
 #include <errno.h>
 
-int execute_command(int argc, char *args[])
+int execute_command(int argc, char *args[], Redirection *redirection)
 {
     //int i = 0;
 
@@ -30,6 +30,11 @@ int execute_command(int argc, char *args[])
     if(pid == 0)
     {
         signal(SIGINT, SIG_DFL);
+
+        //open the output file, youll get a fd
+        //redirect stdout to the file pointed by fd
+        //using dup2
+        //close extra file descriptor
 
         execvp(args[0], args);
 

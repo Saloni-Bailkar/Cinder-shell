@@ -39,13 +39,17 @@ int ensure_capacity(char **output, size_t *capacity, size_t required)
 }
 
 
-int parse_command(char *line, char *args[], char **storage, int last_status)
+int parse_command(char *line, char *args[], char **storage, int last_status, Redirection *redirection)
 {
     int argc = 0;
     size_t arg_offsets[64];
-    *storage = NULL;
     char *p = line;
-    //char *write = line;
+
+    *storage = NULL;
+    redirection->output_file = NULL;
+
+    size_t output_file_offset = 0;
+    int has_output_redirection = 0;
 
     size_t capacity = strlen(line) + 1;
     char *output = malloc(capacity);
@@ -68,7 +72,46 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
         if(*p == '\0')
             break;
 
-        //args[argc] = write;   rebuilding later
+        if(*p == '>')
+        {
+            if(has_output_redirection)
+            {
+                fprintf(stderr, "cinder: multiple output redirections\n");
+                free(output);
+                return -1;
+            }
+        
+            has_output_redirection = 1;
+            p++;  // Skip >
+        
+            while(*p == ' ' || *p == '\t')
+                p++;
+        
+            if(*p == '\0' || *p == '>')
+            {
+                fprintf(stderr, "cinder: missing output filename\n");
+                free(output);
+                return -1;
+            }
+        
+            output_file_offset = write_pos;
+        
+            while(*p != '\0' && *p != ' ' && *p != '\t')
+            {
+                if(ensure_capacity(&output, &capacity, write_pos + 2) != 0)
+                {
+                    free(output);
+                    return -2;
+                }
+            
+                output[write_pos++] = *p++;
+            }
+        
+            output[write_pos++] = '\0';
+        
+            continue;
+        }
+
         arg_offsets[argc] = write_pos;
 
         char quote = '\0';
@@ -215,6 +258,10 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
                 {
                     break;
                 }
+                else if(*p == '>')
+                {
+                    break;
+                }
                 else if(*p == '$')
                 {
                     p++;
@@ -314,7 +361,12 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
             return -1;
         }
 
-        if(*p != '\0'){
+        // if(*p != '\0'){
+        //     p++;
+        // }
+
+        if(*p == ' ' || *p == '\t')
+        {
             p++;
         }
 
@@ -361,6 +413,11 @@ int parse_command(char *line, char *args[], char **storage, int last_status)
     for(int i = 0; i < argc; i++)
     {
         args[i] = output + arg_offsets[i];
+    }
+
+    if(has_output_redirection)
+    {
+        redirection->output_file = output + output_file_offset;
     }
 
     args[argc] = NULL;
