@@ -6,6 +6,7 @@
 #include <sys/wait.h>
 #include <signal.h>
 #include <errno.h>
+#include<fcntl.h>
 
 int execute_command(int argc, char *args[], Redirection *redirection)
 {
@@ -32,6 +33,28 @@ int execute_command(int argc, char *args[], Redirection *redirection)
         signal(SIGINT, SIG_DFL);
 
         //open the output file, youll get a fd
+        if(redirection->output_file != NULL)
+        {
+            int fd = open(redirection->output_file, 
+                O_WRONLY | O_CREAT | O_TRUNC,
+                 0644);
+
+            if(fd == -1)
+            {
+                perror("cinder: open");
+                _exit(1);
+            }
+
+            if(dup2(fd, STDOUT_FILENO) == -1)
+            {
+                perror("cinder: dup2");
+                close(fd);
+                _exit(1);
+            }
+
+            close(fd);
+
+        }
         //redirect stdout to the file pointed by fd
         //using dup2
         //close extra file descriptor
