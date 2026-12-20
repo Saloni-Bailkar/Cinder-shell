@@ -8,6 +8,8 @@
 #include<stdlib.h>
 #include<string.h>
 #include<sys/types.h>
+#include<fcntl.h>
+#include<unistd.h>
 
 #define HISTORY_LIMIT 100
 
@@ -136,7 +138,59 @@ int main(void)
                 continue;
             }
 
-            int handled = handle_builtin(argc, args, history, history_count, &old_directory, &command_status);
+            // save original stdout
+            int saved_stdout = -1;
+
+            if(redirection.output_file != NULL)
+            {
+                fflush(stdout);
+                saved_stdout = dup(STDOUT_FILENO);
+
+                if(saved_stdout == -1)
+                {
+                    perror("cinder: dup");
+                    free(storage);
+                    last_status = 1;
+                    continue;
+                }
+            }
+
+            int output_fd = -1;
+
+            if(redirection.output_file != NULL)
+            {
+                output_fd = open(redirection.output_file,
+                                O_WRONLY | O_CREAT | O_TRUNC,
+                                0644);
+
+                if(output_fd == -1)
+                {
+                    perror("cinder: open");
+                    close(saved_stdout);
+                    free(storage);
+                    last_status = 1;
+                    continue;
+                }
+
+                if(dup2(output_fd, STDOUT_FILENO) == -1)
+                {
+                    perror("cinder: dup2");
+                    close(output_fd);
+                    close(saved_stdout);
+                    free(storage);
+                    last_status = 1;
+                    continue;
+                }
+
+                close(output_fd);
+            }
+
+            int handled = handle_builtin(argc, 
+                                        args, 
+                                        history, 
+                                        history_count, 
+                                        &old_directory, 
+                                        &command_status);
 
             if(handled)
             {           
@@ -146,6 +200,19 @@ int main(void)
             else
             {        
                     last_status = execute_command(argc, args, &redirection);
+            }
+
+            if(saved_stdout != -1)
+            {
+                fflush(stdout);
+
+                if(dup2(saved_stdout, STDOUT_FILENO) == -1)
+                {
+                    perror("cinder: restore stdout");
+                    last_status = 1;
+                }
+
+                close(saved_stdout);
             }
 
             free(storage);
