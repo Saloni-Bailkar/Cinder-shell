@@ -49,8 +49,14 @@ int parse_command(char *line, char *args[], char **storage, int last_status, Red
     redirection->output_file = NULL;
     redirection->append = 0;
 
+    redirection->error_file = NULL;
+    redirection->error_append = 0;
+
     size_t output_file_offset = 0;
     int has_output_redirection = 0;
+
+    size_t error_file_offset = 0;
+    int has_error_redirection = 0;
 
     size_t capacity = strlen(line) + 1;
     char *output = malloc(capacity);
@@ -73,6 +79,53 @@ int parse_command(char *line, char *args[], char **storage, int last_status, Red
         if(*p == '\0')
             break;
 
+
+        if(*p == '2' && *(p + 1) == '>')
+        {
+            if(has_error_redirection)
+            {
+                fprintf(stderr, "cinder: multiple error redirection\n");
+                free(output);
+                return -1;
+            }
+
+            has_error_redirection = 1;
+            p++;   //skip 1
+            p++;   // skip >
+
+            if(*p == '>')
+            {
+                redirection->error_append = 1;
+                p++;
+            }
+
+            while(*p == ' ' || *p == '\t')
+                p++;
+
+            if(*p == '\0' || *p == '>')
+            {
+                fprintf(stderr, "cinder: missing error filename");
+                free(output);
+                return -1;
+            }
+
+            error_file_offset = write_pos;
+
+            while(*p != '\0' && *p != ' ' && *p != '\t')
+            {
+                if(ensure_capacity(&output, &capacity, write_pos + 2) != 0)
+                {
+                    free(output);
+                    return -2;
+                }
+            
+                output[write_pos++] = *p++;
+            }
+            output[write_pos++] = '\0';
+
+            continue;
+        }
+
         if(*p == '>')
         {
             if(has_output_redirection)
@@ -91,7 +144,6 @@ int parse_command(char *line, char *args[], char **storage, int last_status, Red
                 p++;
             }
             
-        
             while(*p == ' ' || *p == '\t')
                 p++;
         
@@ -426,6 +478,11 @@ int parse_command(char *line, char *args[], char **storage, int last_status, Red
     if(has_output_redirection)
     {
         redirection->output_file = output + output_file_offset;
+    }
+
+    if(has_error_redirection)
+    {
+        redirection->error_file = output + error_file_offset;
     }
 
     args[argc] = NULL;

@@ -138,8 +138,11 @@ int main(void)
                 continue;
             }
 
-            // save original stdout
             int saved_stdout = -1;
+            int saved_stderr = -1;
+
+            int output_fd = -1;
+            int error_fd = -1;
 
             if(redirection.output_file != NULL)
             {
@@ -153,13 +156,7 @@ int main(void)
                     last_status = 1;
                     continue;
                 }
-            }
-            
-            
-            int output_fd = -1;
 
-            if(redirection.output_file != NULL)
-            {
                 int flags = O_WRONLY | O_CREAT;
 
                 if(redirection.append)
@@ -170,9 +167,6 @@ int main(void)
                 {
                     flags |= O_TRUNC;
                 }
-                // output_fd = open(redirection.output_file,
-                //                 O_WRONLY | O_CREAT | O_TRUNC,
-                //                 0644);
 
                 output_fd = open(redirection.output_file, flags, 0644);
 
@@ -197,6 +191,76 @@ int main(void)
 
                 close(output_fd);
             }
+
+            if(redirection.error_file != NULL)
+            {
+                fflush(stderr);
+                saved_stderr = dup(STDERR_FILENO);
+
+                if(saved_stderr == -1)
+                {
+                    perror("cinder: dup");
+
+                    if(saved_stdout != -1)
+                    {
+                        dup2(saved_stdout, STDOUT_FILENO);
+                        close(saved_stdout);
+                    }
+
+                    free(storage);
+                    last_status = 1;
+                    continue;
+                }
+
+                int flags = O_WRONLY | O_CREAT;
+
+                if(redirection.error_append)
+                {
+                    flags |= O_APPEND;
+                }
+                else
+                {
+                    flags |= O_TRUNC;
+                }
+
+                error_fd = open(redirection.error_file, flags, 0644);
+
+                if(error_fd == -1)
+                {
+                    perror("cinder: open");
+                    close(saved_stderr);
+                    
+                    if(saved_stdout != -1)
+                    {
+                        dup2(saved_stdout, STDOUT_FILENO);
+                        close(saved_stdout);
+                    }
+
+                    free(storage);
+                    last_status = 1;
+                    continue;
+                }
+                
+                if(dup2(error_fd, STDERR_FILENO) == -1)
+                {
+                    perror("cinder: dup2");
+                    close(error_fd);
+                    close(saved_stderr);
+
+                    if(saved_stdout != -1)
+                    {
+                        dup2(saved_stdout, STDOUT_FILENO);
+                        close(saved_stdout);
+                    }
+
+                    free(storage);
+                    last_status = 1;
+                    continue;
+                }
+            
+                close(error_fd);
+            }
+            
 
             int handled = handle_builtin(argc, 
                                         args, 

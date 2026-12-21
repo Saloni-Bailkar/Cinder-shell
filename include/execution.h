@@ -5,6 +5,9 @@ typedef struct
 {
     char *output_file;
     int append;
+
+    char *error_file;
+    int error_append;
 }Redirection;
 
 int execute_command(int argc, char *args[], Redirection *Redirection);
