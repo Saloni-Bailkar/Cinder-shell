@@ -47,6 +47,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status, Red
 
     *storage = NULL;
     redirection->output_file = NULL;
+    redirection->append = 0;
 
     size_t output_file_offset = 0;
     int has_output_redirection = 0;
@@ -83,6 +84,13 @@ int parse_command(char *line, char *args[], char **storage, int last_status, Red
         
             has_output_redirection = 1;
             p++;  // Skip >
+
+            if(*p == '>')
+            {
+                redirection->append = 1;
+                p++;
+            }
+            
         
             while(*p == ' ' || *p == '\t')
                 p++;

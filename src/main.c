@@ -154,14 +154,27 @@ int main(void)
                     continue;
                 }
             }
-
+            
+            
             int output_fd = -1;
 
             if(redirection.output_file != NULL)
             {
-                output_fd = open(redirection.output_file,
-                                O_WRONLY | O_CREAT | O_TRUNC,
-                                0644);
+                int flags = O_WRONLY | O_CREAT;
+
+                if(redirection.append)
+                {
+                    flags |= O_APPEND;
+                }
+                else
+                {
+                    flags |= O_TRUNC;
+                }
+                // output_fd = open(redirection.output_file,
+                //                 O_WRONLY | O_CREAT | O_TRUNC,
+                //                 0644);
+
+                output_fd = open(redirection.output_file, flags, 0644);
 
                 if(output_fd == -1)
                 {
