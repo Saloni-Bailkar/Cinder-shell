@@ -46,11 +46,17 @@ int parse_command(char *line, char *args[], char **storage, int last_status, Red
     char *p = line;
 
     *storage = NULL;
+
+    redirection->input_file = NULL;
+
     redirection->output_file = NULL;
     redirection->append = 0;
 
     redirection->error_file = NULL;
     redirection->error_append = 0;
+
+    size_t input_file_offset = 0;
+    int has_input_redirection = 0;
 
     size_t output_file_offset = 0;
     int has_output_redirection = 0;
@@ -79,6 +85,45 @@ int parse_command(char *line, char *args[], char **storage, int last_status, Red
         if(*p == '\0')
             break;
 
+        if(*p == '<')
+        {
+            if(has_input_redirection)
+            {
+                fprintf(stderr, "cinder: multiple input redirections\n");
+                free(output);
+                return -1;
+            }
+
+            has_input_redirection = 1;
+            p++;
+
+            while(*p == ' ' || *p == '\t')
+                p++;
+
+            if(*p == '\0' || *p == '>' || *p == '<')
+            {
+                fprintf(stderr, "cinder: missing input filename\n");
+                free(output);
+                return -1;
+            }
+
+            input_file_offset = write_pos;
+
+            while(*p != '\0' && *p != ' ' && *p != '\t')
+            {
+                if(ensure_capacity(&output, &capacity, write_pos + 2) != 0)
+                {
+                    free(output);
+                    return -2;
+                }
+            
+                output[write_pos++] = *p++;
+            }
+
+            output[write_pos++] = '\0';
+
+            continue;
+        }
 
         if(*p == '2' && *(p + 1) == '>')
         {
@@ -318,7 +363,7 @@ int parse_command(char *line, char *args[], char **storage, int last_status, Red
                 {
                     break;
                 }
-                else if(*p == '>')
+                else if(*p == '>' || *p == '<')
                 {
                     break;
                 }
@@ -473,6 +518,11 @@ int parse_command(char *line, char *args[], char **storage, int last_status, Red
     for(int i = 0; i < argc; i++)
     {
         args[i] = output + arg_offsets[i];
+    }
+
+    if(has_input_redirection)
+    {
+        redirection->input_file = output + input_file_offset;
     }
 
     if(has_output_redirection)

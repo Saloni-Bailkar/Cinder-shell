@@ -3,6 +3,8 @@
 
 typedef struct
 {
+    char *input_file;
+
     char *output_file;
     int append;
 
