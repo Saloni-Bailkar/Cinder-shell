@@ -2,6 +2,12 @@
 #include "parser.h"
 #include <string.h>
 #include <stdlib.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <errno.h>
+#include <stdio.h>
+#include <signal.h>
 
 int contains_pipe(const char *line)
 {
@@ -150,4 +156,111 @@ memory_error:
 
     return -2;
 
+}
+
+int execute_pipeline(Command commands[], int command_count)
+{
+    if(command_count < 2)
+    {
+        return 1;
+    }
+
+    int pipe_fd[2];
+
+    if(pipe(pipe_fd) == -1)
+    {
+        perror("cinder: pipe");
+        return 1;
+    }
+
+    pid_t first_pid = fork();
+
+    if(first_pid == -1)
+    {
+        perror("cinder: fork");
+        close(pipe_fd[0]);
+        close(pipe_fd[1]);
+        return 1;
+    }
+
+    if(first_pid == 0)
+    {
+        close(pipe_fd[0]);
+
+        if(dup2(pipe_fd[1], STDOUT_FILENO) == -1)
+        {
+            perror("cinder: dup2");
+            _exit(1);
+        }
+        close(pipe_fd[1]);
+
+        execvp(commands[0].args[0], commands[0].args);
+
+        perror("cinder");
+        _exit(127);
+    }
+
+    pid_t second_pid = fork();
+
+    if(second_pid == -1)
+    {
+        perror("cinder: fork");
+
+        close(pipe_fd[0]);
+        close(pipe_fd[1]);
+
+        while(waitpid(first_pid, NULL, 0) == -1 && errno == EINTR);
+
+        return 1;
+    }
+
+    if(second_pid == 0)
+    {
+        close(pipe_fd[1]);
+
+        if(dup2(pipe_fd[0], STDIN_FILENO) == -1)
+        {
+            perror("cinder: dup2");
+            _exit(1);
+        }
+
+        close(pipe_fd[0]);
+
+        execvp(commands[1].args[0], commands[1].args);
+
+        perror("cinder");
+        _exit(127);
+    }
+
+    close(pipe_fd[0]);
+    close(pipe_fd[1]);
+
+    int first_status;
+    int second_status;
+
+    while(waitpid(first_pid, &first_status, 0) == -1)
+    {
+        if(errno == EINTR)
+            continue;
+
+        perror("cinder: waitpid");
+        return 1;
+    }
+
+    while(waitpid(second_pid, &second_status, 0) == -1)
+    {
+        if(errno == EINTR)
+            continue;
+
+        perror("cinder: waitpid");
+        return 1;
+    }
+
+    if(WIFEXITED(second_status))
+        return WEXITSTATUS(second_status);
+
+    if(WIFSIGNALED(second_status))
+        return 128 + WTERMSIG(second_status);
+
+    return 1;
 }

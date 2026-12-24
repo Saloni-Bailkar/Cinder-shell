@@ -4,6 +4,7 @@
 #include "execution.h"
 #include "builtins.h"
 #include "signals.h"
+#include "pipeline.h"
 #include<stdio.h>
 #include<stdlib.h>
 #include<string.h>
@@ -111,6 +112,36 @@ int main(void)
                 }
 
                 history[history_count++] = command;
+            }
+
+             //checking whether the command contains a pipeline
+            if(contains_pipe(line))
+            {
+                Command commands[MAX_PIPE_COMMANDS];
+
+                int command_count = parse_pipeline(line, commands, last_status);
+
+                if(command_count == -1)
+                {
+                    last_status = 2;
+                    continue;
+                }
+
+                if(command_count == -2)
+                {
+                    last_status = 1;
+                    continue;
+                }
+
+                last_status = execute_pipeline(commands, command_count);
+
+                //free the allocated memory for each parsed command
+                for(int i = 0; i < command_count; i++)
+                {
+                    free(commands[i].storage);
+                }
+
+                continue;
             }
 
             char *args[64];
