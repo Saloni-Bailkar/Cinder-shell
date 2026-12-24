@@ -1,3 +1,5 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include "pipeline.h"
 #include "parser.h"
 #include <string.h>
@@ -160,107 +162,155 @@ memory_error:
 
 int execute_pipeline(Command commands[], int command_count)
 {
-    if(command_count < 2)
+    if(command_count < 2 || command_count > MAX_PIPE_COMMANDS)
     {
         return 1;
     }
 
-    int pipe_fd[2];
+    // N-1 pipes for N commands
+    int pipes[MAX_PIPE_COMMANDS-1][2];
 
-    if(pipe(pipe_fd) == -1)
+    pid_t pids[MAX_PIPE_COMMANDS];
+    int statuses[MAX_PIPE_COMMANDS];
+
+    //creating all required pipes
+    for(int i = 0; i < command_count - 1; i++)
     {
-        perror("cinder: pipe");
-        return 1;
-    }
-
-    pid_t first_pid = fork();
-
-    if(first_pid == -1)
-    {
-        perror("cinder: fork");
-        close(pipe_fd[0]);
-        close(pipe_fd[1]);
-        return 1;
-    }
-
-    if(first_pid == 0)
-    {
-        close(pipe_fd[0]);
-
-        if(dup2(pipe_fd[1], STDOUT_FILENO) == -1)
+        if(pipe(pipes[i]) == -1)
         {
-            perror("cinder: dup2");
-            _exit(1);
+            perror("cinder: pipe");
+
+            for(int j = 0; j < i; ++j)
+            {
+                close(pipes[j][0]);
+                close(pipes[j][1]);
+            }
+
+            return 1;
         }
-        close(pipe_fd[1]);
-
-        execvp(commands[0].args[0], commands[0].args);
-
-        perror("cinder");
-        _exit(127);
     }
 
-    pid_t second_pid = fork();
-
-    if(second_pid == -1)
+    // one child process for each command
+    for(int i = 0; i < command_count; i++)
     {
-        perror("cinder: fork");
+        pid_t pid = fork();
 
-        close(pipe_fd[0]);
-        close(pipe_fd[1]);
-
-        while(waitpid(first_pid, NULL, 0) == -1 && errno == EINTR);
-
-        return 1;
-    }
-
-    if(second_pid == 0)
-    {
-        close(pipe_fd[1]);
-
-        if(dup2(pipe_fd[0], STDIN_FILENO) == -1)
+        if(pid == -1)
         {
-            perror("cinder: dup2");
-            _exit(1);
+            perror("cinder: fork");
+
+            //close all pipe descriptors
+            for(int j = 0; j < command_count - 1; j++)
+            {
+                close(pipes[j][0]);
+                close(pipes[j][1]);
+            }
+
+            // terminate all the created children
+            for(int j = 0; j < i; j++)
+            {
+                kill(pids[j], SIGTERM);
+            }
+
+            //waiting for those children
+            for(int j = 0; j < i; j++)
+            {
+                while(waitpid(pids[j], NULL, 0) == -1)
+                {
+                    if(errno == EINTR)
+                    {
+                        continue;
+                    }
+
+                    break;
+                }
+            }
+
+            return 1;
         }
 
-        close(pipe_fd[0]);
+        if(pid == 0)
+        {
+            signal(SIGINT, SIG_DFL);
 
-        execvp(commands[1].args[0], commands[1].args);
+            //connecting input from the previous pipe
+            if(i > 0)
+            {
+                if(dup2(pipes[i - 1][0], STDIN_FILENO) == -1)
+                {
+                    perror("cinder: dup2");
+                    _exit(1);
+                }
+            }
 
-        perror("cinder");
-        _exit(127);
+            //connect output to the next pipe
+            if(i < command_count - 1)
+            {
+                if(dup2(pipes[i][1], STDOUT_FILENO) == -1)
+                {
+                    perror("cinder: dup2");
+                    _exit(1);
+                }
+            }
+
+            //close all original descriptors
+            for(int j = 0; j < command_count - 1; j++)
+            {
+                close(pipes[j][0]);
+                close(pipes[j][1]);
+            }
+
+            execvp(commands[i].args[0], commands[i].args);
+
+            perror("cinder");
+
+            if(errno == EINTR)
+                _exit(127);
+
+            _exit(126);
+        }
+
+        // parent stors the child's PID
+        pids[i] = pid;
     }
 
-    close(pipe_fd[0]);
-    close(pipe_fd[1]);
-
-    int first_status;
-    int second_status;
-
-    while(waitpid(first_pid, &first_status, 0) == -1)
+    //parent no longer need any pipe descriptors
+    for(int i = 0; i < command_count - 1; i++)
     {
-        if(errno == EINTR)
-            continue;
-
-        perror("cinder: waitpid");
-        return 1;
+        close(pipes[i][0]);
+        close(pipes[i][1]);
     }
 
-    while(waitpid(second_pid, &second_status, 0) == -1)
+    //wait for every child process
+    int wait_error = 0;
+
+    for(int i = 0; i < command_count; i++)
     {
-        if(errno == EINTR)
-            continue;
+        while(waitpid(pids[i], &statuses[i], 0) == -1)
+        {
+            if(errno == EINTR)
+            {
+                continue;
+            }
 
-        perror("cinder: waitpid");
-        return 1;
+            perror("cinder: waitpid");
+            wait_error = 1;
+            break;
+        }
     }
 
-    if(WIFEXITED(second_status))
-        return WEXITSTATUS(second_status);
+    if(wait_error)
+        return 1;
 
-    if(WIFSIGNALED(second_status))
-        return 128 + WTERMSIG(second_status);
+    // pipeline status comes from the last command
+    int last_status = statuses[command_count - 1];
+
+    if(WIFEXITED(last_status))
+        return WEXITSTATUS(last_status);
+
+    if(WIFSIGNALED(last_status))
+        return 128 + WTERMSIG(last_status);
 
     return 1;
+
 }
