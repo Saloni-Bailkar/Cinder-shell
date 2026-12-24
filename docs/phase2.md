@@ -53,6 +53,18 @@ Redirects standard input (stdin) from a file.
 sort < names.txt
 ```
 
+### 6. Pipes and Pipeline Execution (`|`)
+
+Pipes allow multiple commands to communicate with each other by passing the standard output of one command as the standard input of the next.
+
+**Examples:**
+
+```bash
+ls | sort
+cat README.md | grep cinder | wc -l
+ls | sort | head -n 3
+```
+
 The command reads input from the specified file instead of the terminal.
 
 ## Implementation Details
@@ -80,9 +92,12 @@ All implemented redirection operators were tested with built-in and external com
 - `2>`
 - `2>>`
 - `<`
+- Multi-command pipelines (`|`) for external commands (up to 16 commands).
+
 
 **Remaining:**
-- Pipes (`|`)
+- Built-in command support inside pipelines.
+- Redirection combined with pipelines.
 - Background process execution (`&`)
 - Improved signal handling and process management
 
