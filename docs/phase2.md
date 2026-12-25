@@ -93,10 +93,10 @@ All implemented redirection operators were tested with built-in and external com
 - `2>>`
 - `<`
 - Multi-command pipelines (`|`) for external commands (up to 16 commands).
+- Built-in command support inside pipelines.
 
 
 **Remaining:**
-- Built-in command support inside pipelines.
 - Redirection combined with pipelines.
 - Background process execution (`&`)
 - Improved signal handling and process management
