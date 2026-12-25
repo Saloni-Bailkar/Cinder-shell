@@ -133,7 +133,13 @@ int main(void)
                     continue;
                 }
 
-                last_status = execute_pipeline(commands, command_count);
+                last_status = execute_pipeline(
+                    commands, 
+                    command_count,
+                    history,
+                    history_count,
+                    &old_directory
+                );
 
                 //free the allocated memory for each parsed command
                 for(int i = 0; i < command_count; i++)

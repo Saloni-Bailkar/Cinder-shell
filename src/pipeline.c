@@ -2,6 +2,7 @@
 
 #include "pipeline.h"
 #include "parser.h"
+#include "builtins.h"
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -160,7 +161,13 @@ memory_error:
 
 }
 
-int execute_pipeline(Command commands[], int command_count)
+int execute_pipeline(
+    Command commands[], 
+    int command_count,
+    char *history[],
+    int history_count,
+    char **old_directory
+)
 {
     if(command_count < 2 || command_count > MAX_PIPE_COMMANDS)
     {
@@ -258,6 +265,24 @@ int execute_pipeline(Command commands[], int command_count)
             {
                 close(pipes[j][0]);
                 close(pipes[j][1]);
+            }
+
+            int command_status = 0;
+            
+            int handled = handle_builtin(
+                commands[i].argc,
+                commands[i].args,
+                history,
+                history_count,
+                old_directory,
+                &command_status
+            );
+
+            if(handled)
+            {
+                fflush(NULL);
+
+                _exit(command_status);
             }
 
             execvp(commands[i].args[0], commands[i].args);
