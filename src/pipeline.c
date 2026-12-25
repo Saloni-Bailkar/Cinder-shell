@@ -3,14 +3,15 @@
 #include "pipeline.h"
 #include "parser.h"
 #include "builtins.h"
-#include <string.h>
-#include <stdlib.h>
-#include <unistd.h>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <errno.h>
-#include <stdio.h>
-#include <signal.h>
+#include<string.h>
+#include<stdlib.h>
+#include<unistd.h>
+#include<sys/types.h>
+#include<sys/wait.h>
+#include<errno.h>
+#include<stdio.h>
+#include<signal.h>
+#include<fcntl.h>
 
 int contains_pipe(const char *line)
 {
@@ -161,6 +162,102 @@ memory_error:
 
 }
 
+
+static int apply_redirection(Redirection *redirection)
+{
+    //input , output and error redirection
+
+    int fd;
+
+    //input redirection
+    if(redirection->input_file != NULL)
+    {
+        fd = open(redirection->input_file, O_RDONLY);
+
+        if(fd == -1)
+        {
+            perror("cinder: open");
+            return -1;
+        }
+
+        if(dup2(fd, STDIN_FILENO) == -1)
+        {
+            perror("cinder: dup2");
+            close(fd);
+            return -1;
+        }
+
+        close(fd);
+    }
+
+    //output rediretion
+    if(redirection->output_file != NULL)
+    {
+        int flags = O_WRONLY | O_CREAT;
+
+        if(redirection->append)
+        {
+            flags |= O_APPEND;
+        }
+        else
+        {
+            flags |= O_TRUNC;
+        }
+
+        fd = open(redirection->output_file, flags, 0644);
+
+        if(fd == -1)
+        {
+            perror("cinder: open");
+            return -1;
+        }
+
+        if(dup2(fd, STDOUT_FILENO) == -1)
+        {
+            perror("cinder: dup2");
+            close(fd);
+            return -1;
+        }
+
+        close(fd);
+    }
+
+    //error redirection
+    if(redirection->error_file != NULL)
+    {
+         int flags = O_WRONLY | O_CREAT;
+
+        if(redirection->error_append)
+        {
+            flags |= O_APPEND;
+        }
+        else
+        {
+            flags |= O_TRUNC;
+        }
+
+        fd = open(redirection->error_file, flags, 0644);
+
+        if(fd == -1)
+        {
+            perror("cinder: open");
+            return -1;
+        }
+
+        if(dup2(fd, STDERR_FILENO) == -1)
+        {
+            perror("cinder: dup2");
+            close(fd);
+            return -1;
+        }
+
+        close(fd);
+    }
+
+    return 0;
+}
+
+
 int execute_pipeline(
     Command commands[], 
     int command_count,
@@ -265,6 +362,12 @@ int execute_pipeline(
             {
                 close(pipes[j][0]);
                 close(pipes[j][1]);
+            }
+
+            // Apply command-specific redirection
+            if(apply_redirection(&commands[i].redirection) == -1)
+            {
+                _exit(1);
             }
 
             int command_status = 0;
