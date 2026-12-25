@@ -79,7 +79,7 @@ Additional directory navigation support:
 Clone the repository:
 
 ```bash
-git clone https://github.com/saloniamc/Cinder-shell.git
+git clone https://github.com/saloni-bailkar/Cinder-shell.git
 ```
 
 Navigate to the project directory:
