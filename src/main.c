@@ -413,7 +413,7 @@ int main(void)
                         history, 
                         history_count, 
                         &old_directory, 
-                        &command_status
+                        &bg_command_status
                     );
 
                     if(handled)
