@@ -38,7 +38,7 @@ void reap_background_children(void)
 
     child_changed = 0;
 
-    while(pid = waitpid(-1, &status, WNOHANG) > 0)
+    while((pid = waitpid(-1, &status, WNOHANG)) > 0)
     {
         printf("[cinder] Background process %d finished\n", pid);
     }

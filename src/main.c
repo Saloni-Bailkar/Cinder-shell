@@ -12,6 +12,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <errno.h>
+#include <signal.h>
 
 #define HISTORY_LIMIT 100
 
@@ -122,6 +123,14 @@ int main(void)
                 }
 
                 history[history_count++] = command;
+            }
+
+            int background = extract_background(line);
+
+            if(background == -1)
+            {
+                last_status = 2;
+                continue;
             }
 
              //checking whether the command contains a pipeline
@@ -385,21 +394,80 @@ int main(void)
             }
             
 
-            int handled = handle_builtin(argc, 
-                                        args, 
-                                        history, 
-                                        history_count, 
-                                        &old_directory, 
-                                        &command_status);
+            
 
-            if(handled)
-            {           
-                // 1 : builtin  0: external
-                last_status = command_status;
+            if(background)
+            {
+                pid_t pid = fork();
+
+                if(pid == 0)
+                {
+                    signal(SIGINT, SIG_DFL);
+
+                    int bg_command_status = 0;
+
+                    int handled = handle_builtin(
+                        argc, 
+                        args, 
+                        history, 
+                        history_count, 
+                        &old_directory, 
+                        &command_status
+                    );
+
+                    if(handled)
+                    {
+                        fflush(NULL);
+                        _exit(bg_command_status);
+                    }
+
+                    //if not built in , execute external command
+                    execvp(args[0], args);
+
+                    int error = errno;
+                    perror("cinder");
+
+                    if(error == ENOENT)
+                        _exit(127);
+
+                    _exit(126);
+
+                }
+                else if(pid > 0)
+                {
+                    printf("[cinder] Started background process %d\n", (int)pid);
+                    fflush(stdout);
+
+                    last_status = 0;
+                }
+                else
+                {
+                    perror("cinder: fork");
+                    last_status = 1;
+                }
             }
             else
-            {        
-                    last_status = execute_command(argc, args, &redirection);
+            {
+                // foreground execution
+                int handled = handle_builtin(
+                    argc, 
+                    args, 
+                    history, 
+                    history_count, 
+                    &old_directory, 
+                    &command_status
+                );
+
+                if(handled)
+                {           
+                    // 1 : builtin  0: external
+                    last_status = command_status;
+                }
+                else
+                {        
+                        last_status = execute_command(argc, args, &redirection, background);
+                }
+
             }
 
             if(saved_stdin != -1)

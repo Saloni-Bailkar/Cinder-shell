@@ -8,7 +8,7 @@
 #include <errno.h>
 #include<fcntl.h>
 
-int execute_command(int argc, char *args[], Redirection *redirection)
+int execute_command(int argc, char *args[], Redirection *redirection, int background)
 {
     //int i = 0;
 
@@ -20,6 +20,8 @@ int execute_command(int argc, char *args[], Redirection *redirection)
     // }
 
     // args[i] = NULL;
+
+    (void)redirection;
 
     if(argc == 0 || args[0] == NULL)
     {
@@ -76,6 +78,14 @@ int execute_command(int argc, char *args[], Redirection *redirection)
     }
     else if(pid > 0)
     {
+        if(background)
+        {
+            printf("[cinder] Started background process %d\n", pid);
+            fflush(stdout);
+            return 0;
+        }
+
+        //foreground command: wait for completion
         int status;
 
         while(waitpid(pid, &status, 0) == -1)
