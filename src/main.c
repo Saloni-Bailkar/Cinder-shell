@@ -157,7 +157,8 @@ int main(void)
                     command_count,
                     history,
                     history_count,
-                    &old_directory
+                    &old_directory,
+                    background
                 );
 
                 //free the allocated memory for each parsed command

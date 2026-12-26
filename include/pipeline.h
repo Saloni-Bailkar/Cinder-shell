@@ -23,7 +23,8 @@ int execute_pipeline(
     int command_count,
     char *history[],
     int history_count,
-    char **old_directory
+    char **old_directory,
+    int background
 );
 
 #endif

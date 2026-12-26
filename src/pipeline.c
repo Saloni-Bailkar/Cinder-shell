@@ -263,7 +263,8 @@ int execute_pipeline(
     int command_count,
     char *history[],
     int history_count,
-    char **old_directory
+    char **old_directory,
+    int background
 )
 {
     if(command_count < 2 || command_count > MAX_PIPE_COMMANDS)
@@ -407,6 +408,21 @@ int execute_pipeline(
     {
         close(pipes[i][0]);
         close(pipes[i][1]);
+    }
+
+    //background pipeline: return without waiting
+    if(background)
+    {
+        printf("[cinder] Started background pipeline");
+
+        for(int i = 0; i < command_count; i++)
+        {
+            printf(" %d", (int)pids[i]);
+        }
+        printf("\n");
+        fflush(stdout);        
+
+        return 0;                               
     }
 
     //wait for every child process
