@@ -5,12 +5,13 @@
 #include "builtins.h"
 #include "signals.h"
 #include "pipeline.h"
-#include<stdio.h>
-#include<stdlib.h>
-#include<string.h>
-#include<sys/types.h>
-#include<fcntl.h>
-#include<unistd.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/types.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <errno.h>
 
 #define HISTORY_LIMIT 100
 
@@ -47,15 +48,24 @@ int main(void)
     
     while(1)
     {
+        reap_background_children();
+        
         printf("cinder> ");
         fflush(stdout);
 
         sigint_received = 0;
 
         length = getline(&line, &capacity, stdin);
+
         if(length == -1)
         {
             if(sigint_received)
+            {
+                clearerr(stdin);
+                continue;
+            }
+
+            if(errno == EINTR)
             {
                 clearerr(stdin);
                 continue;
