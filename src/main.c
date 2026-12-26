@@ -393,7 +393,7 @@ int main(void)
                 close(error_fd);
             }
             
-
+            pid_t background_pid = -1;
             
 
             if(background)
@@ -435,8 +435,7 @@ int main(void)
                 }
                 else if(pid > 0)
                 {
-                    printf("[cinder] Started background process %d\n", (int)pid);
-                    fflush(stdout);
+                    background_pid = pid;
 
                     last_status = 0;
                 }
@@ -505,6 +504,12 @@ int main(void)
                 }
 
                 close(saved_stderr);
+            }
+
+            if(background_pid > 0)
+            {
+                printf("[cinder] Started background process %d\n", (int)background_pid);
+                fflush(stdout);
             }
 
             free(storage);
