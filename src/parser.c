@@ -39,6 +39,71 @@ int ensure_capacity(char **output, size_t *capacity, size_t required)
 }
 
 
+int extract_background(char *line)
+{
+    char quote = '\0';
+    char *background_pos = NULL;
+
+    for(char *p = line; *p != '\0'; p++)
+    {
+        if(quote != '\0')
+        {
+            if(*p == quote)
+            {
+                quote = '\0';
+            }
+            else if(quote == '"' && *p == '\\' && p[1] != '\0')
+            {
+                p++;
+            }
+        }
+        else
+        {
+            if(*p == '\\' && p[1] != '\0')
+            {
+                p++;
+            }
+            else if(*p == '"' || *p == '\'')
+            {
+                quote = *p;
+            }
+            else if(*p == '&')
+            {
+                background_pos = p;
+            }
+        }
+    }
+
+    if(background_pos == NULL)
+    {
+        return 0;
+    }
+
+    // allowing only & at the end followed by whitespaces
+    char *p = background_pos + 1;
+
+    while(*p == ' ' || *p == '\t')
+        p++;
+
+    if(*p != '\0')
+    {
+        fprintf(stderr, "cinder: '&' is only supported at the end of the command\n");
+        return -1;
+    }
+
+    *background_pos = '\0';
+
+    // remove whitespace before & 
+    while(background_pos > line &&
+          (background_pos[-1] == ' ' || background_pos[-1] == '\t'))
+    {
+      *--background_pos = '\0';
+    }
+
+    return 1;
+}
+
+
 int parse_command(char *line, char *args[], char **storage, int last_status, Redirection *redirection)
 {
     int argc = 0;
