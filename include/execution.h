@@ -16,8 +16,7 @@ typedef struct
 int execute_command(
     int argc, 
     char *args[], 
-    Redirection *Redirection,
-    int background
+    Redirection *Redirection
 );
 
 #endif

@@ -465,7 +465,7 @@ int main(void)
                 }
                 else
                 {        
-                        last_status = execute_command(argc, args, &redirection, background);
+                        last_status = execute_command(argc, args, &redirection);
                 }
 
             }
