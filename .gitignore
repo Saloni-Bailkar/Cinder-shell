@@ -5,4 +5,5 @@ core.*
 *.tmp
 *.swp
 *~
+tests/test_pipeline
 .vscode/
