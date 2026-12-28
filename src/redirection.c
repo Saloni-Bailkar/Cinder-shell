@@ -44,6 +44,8 @@ int apply_redirection(Redirection *redirection, RedirectionState *state)
 
     if(redirection->output_file != NULL)
     {
+        fflush(stdout);
+
         state->saved_stdout = dup(STDOUT_FILENO);
 
         if(state->saved_stdout == -1)
@@ -80,39 +82,87 @@ int apply_redirection(Redirection *redirection, RedirectionState *state)
     if(redirection->error_file != NULL)
     {
         fflush(stderr);
-    
+
         state->saved_stderr = dup(STDERR_FILENO);
-    
+
         if(state->saved_stderr == -1)
         {
             perror("cinder: dup");
             return -1;
         }
-    
+
         int flags = O_WRONLY | O_CREAT;
-    
+
         if(redirection->error_append)
             flags |= O_APPEND;
         else
             flags |= O_TRUNC;
-    
+
         int error_fd = open(redirection->error_file, flags, 0644);
-    
+
         if(error_fd == -1)
         {
             perror("cinder: open");
             return -1;
         }
-    
+
         if(dup2(error_fd, STDERR_FILENO) == -1)
         {
             perror("cinder: dup2");
             close(error_fd);
             return -1;
         }
-    
+
         close(error_fd);
     }
 
     return 0;
 }
+
+
+int restore_redirection(RedirectionState *state)
+{
+    if(state->saved_stdin != -1)
+    {
+        if(dup2(state->saved_stdin, STDIN_FILENO) == -1)
+        {
+            perror("cinder: restore stdin");
+            return -1;
+        }
+
+        close(state->saved_stdin);
+        state->saved_stdin = -1;
+    }
+
+    if(state->saved_stdout != -1)
+    {
+        fflush(stdout);
+
+        if(dup2(state->saved_stdout, STDOUT_FILENO) == -1)
+        {
+            perror("cinder: restore stdout");
+            return -1;
+        }
+
+        close(state->saved_stdout);
+        state->saved_stdout = -1;
+    }
+
+    if(state->saved_stderr != -1)
+    {
+        fflush(stderr);
+
+        if(dup2(state->saved_stderr, STDERR_FILENO) == -1)
+        {
+            perror("cinder: restore stderr");
+            return -1;
+        }
+
+        close(state->saved_stderr);
+        state->saved_stderr = -1;
+    }
+
+    return 0;
+}
+
+
