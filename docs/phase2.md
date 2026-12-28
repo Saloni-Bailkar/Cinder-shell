@@ -67,6 +67,8 @@ ls | sort | head -n 3
 
 Cinder supports pipelines containing up to 16 commands.
 
+For foreground pipelines, the exit status is determined by the exit status of the last command in the pipeline. Cinder does not currently implement `pipefail`.
+
 ### 7. Built-in Commands in Pipelines
 
 Built-in commands can also be executed inside pipelines.
@@ -206,29 +208,24 @@ The following features and combinations were tested:
 - Non-blocking child process reaping.
 - Redirection combined with background execution.
 - Parent shell state isolation when executing background built-ins such as `cd`.
+- Foreground pipeline exit status handling.
 
-## Current Status
 
-**Completed:**
+## Phase 2 Outcome
 
-- `>`
-- `>>`
-- `2>`
-- `2>>`
-- `<`
-- Multi-command pipelines (`|`) supporting up to 16 commands.
-- Built-in command support inside pipelines.
+Phase 2 successfully introduced process I/O management, redirection, pipeline execution, and basic background process execution in Cinder.
+
+The shell now supports:
+
+- Input, output, append, and error redirection.
+- Multi-command pipelines supporting up to 16 commands.
+- Built-in and external commands inside pipelines.
 - Redirection combined with pipelines.
-- Background execution of external commands.
-- Background execution of built-in commands.
-- Background pipeline execution.
-- `SIGCHLD` handling and non-blocking child process reaping.
-- Background process completion notifications.
+- Background execution of external commands, built-ins, and pipelines.
+- Background process monitoring using `SIGCHLD`.
+- Non-blocking child process reaping using `waitpid()`.
+- Foreground pipeline exit status handling.
 
-**Remaining:**
+The implementation provides the foundation for more advanced process management and job control in subsequent phases.
 
-- Improved job and process management.
-- More advanced signal handling and terminal job control.
-- Additional shell parsing and compatibility improvements.
-
-Phase 2 process I/O, redirection, pipeline execution, and basic background execution features are implemented. Further improvements to process management and job control remain.
+**Status: Completed**
