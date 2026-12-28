@@ -120,18 +120,23 @@ int apply_redirection(Redirection *redirection, RedirectionState *state)
 }
 
 
+
 int restore_redirection(RedirectionState *state)
 {
+    int result = 0;
+
     if(state->saved_stdin != -1)
     {
         if(dup2(state->saved_stdin, STDIN_FILENO) == -1)
         {
             perror("cinder: restore stdin");
-            return -1;
+            result = -1;
         }
-
-        close(state->saved_stdin);
-        state->saved_stdin = -1;
+        else
+        {
+            close(state->saved_stdin);
+            state->saved_stdin = -1;
+        }
     }
 
     if(state->saved_stdout != -1)
@@ -141,11 +146,13 @@ int restore_redirection(RedirectionState *state)
         if(dup2(state->saved_stdout, STDOUT_FILENO) == -1)
         {
             perror("cinder: restore stdout");
-            return -1;
+            result = -1;
         }
-
-        close(state->saved_stdout);
-        state->saved_stdout = -1;
+        else
+        {
+            close(state->saved_stdout);
+            state->saved_stdout = -1;
+        }
     }
 
     if(state->saved_stderr != -1)
@@ -155,14 +162,15 @@ int restore_redirection(RedirectionState *state)
         if(dup2(state->saved_stderr, STDERR_FILENO) == -1)
         {
             perror("cinder: restore stderr");
-            return -1;
+            result = -1;
         }
-
-        close(state->saved_stderr);
-        state->saved_stderr = -1;
+        else
+        {
+            close(state->saved_stderr);
+            state->saved_stderr = -1;
+        }
     }
 
-    return 0;
+    return result;
 }
-
 
