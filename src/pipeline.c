@@ -149,6 +149,8 @@ int parse_pipeline(const char *line, Command commands[], int last_status)
     return command_count;
 
 syntax_error:
+    fprintf(stderr, "cinder: invalid pipeline syntax\n");
+
     for(int i = 0; i < command_count; i++)
         free(commands[i].storage);
 
