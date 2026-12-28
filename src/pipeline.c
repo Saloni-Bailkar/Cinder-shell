@@ -278,7 +278,7 @@ int execute_pipeline(
     int pipes[MAX_PIPE_COMMANDS-1][2];
 
     pid_t pids[MAX_PIPE_COMMANDS];
-    int statuses[MAX_PIPE_COMMANDS];
+    int statuses[MAX_PIPE_COMMANDS] = {0};
 
     //creating all required pipes
     for(int i = 0; i < command_count - 1; i++)
@@ -393,9 +393,12 @@ int execute_pipeline(
 
             execvp(commands[i].args[0], commands[i].args);
 
+            int error = errno;
+            errno = error;
+
             perror("cinder");
 
-            if(errno == EINTR)
+            if(error == ENOENT)
                 _exit(127);
 
             _exit(126);
@@ -432,6 +435,7 @@ int execute_pipeline(
 
     for(int i = 0; i < command_count; i++)
     {
+        int status = 0;
         while(waitpid(pids[i], &statuses[i], 0) == -1)
         {
             if(errno == EINTR)
@@ -443,6 +447,8 @@ int execute_pipeline(
             wait_error = 1;
             break;
         }
+
+        statuses[i] = status;
     }
 
     if(wait_error)
