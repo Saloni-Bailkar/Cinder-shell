@@ -51,6 +51,7 @@ int apply_redirection(Redirection *redirection, RedirectionState *state)
         if(state->saved_stdout == -1)
         {
             perror("cinder: dup");
+            restore_redirection(state);
             return -1;
         }
 
@@ -66,12 +67,14 @@ int apply_redirection(Redirection *redirection, RedirectionState *state)
         if(output_fd == -1)
         {
             perror("cinder: open");
+            restore_redirection(state);
             return -1;
         }
 
         if(dup2(output_fd, STDOUT_FILENO) == -1)
         {
             perror("cinder: dup2");
+            restore_redirection(state);
             close(output_fd);
             return -1;
         }
@@ -88,6 +91,7 @@ int apply_redirection(Redirection *redirection, RedirectionState *state)
         if(state->saved_stderr == -1)
         {
             perror("cinder: dup");
+            restore_redirection(state);
             return -1;
         }
 
@@ -103,12 +107,14 @@ int apply_redirection(Redirection *redirection, RedirectionState *state)
         if(error_fd == -1)
         {
             perror("cinder: open");
+            restore_redirection(state);
             return -1;
         }
 
         if(dup2(error_fd, STDERR_FILENO) == -1)
         {
             perror("cinder: dup2");
+            restore_redirection(state);
             close(error_fd);
             return -1;
         }
