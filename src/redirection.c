@@ -42,5 +42,40 @@ int apply_redirection(Redirection *redirection, RedirectionState *state)
         close(input_fd);
     }
 
+    if(redirection->output_file != NULL)
+    {
+        state->saved_stdout = dup(STDOUT_FILENO);
+    
+        if(state->saved_stdout == -1)
+        {
+            perror("cinder: dup");
+            return -1;
+        }
+    
+        int flags = O_WRONLY | O_CREAT;
+    
+        if(redirection->append)
+            flags |= O_APPEND;
+        else
+            flags |= O_TRUNC;
+    
+        int output_fd = open(redirection->output_file, flags, 0644);
+    
+        if(output_fd == -1)
+        {
+            perror("cinder: open");
+            return -1;
+        }
+    
+        if(dup2(output_fd, STDOUT_FILENO) == -1)
+        {
+            perror("cinder: dup2");
+            close(output_fd);
+            return -1;
+        }
+    
+        close(output_fd);
+    }
+
     return 0;
 }
