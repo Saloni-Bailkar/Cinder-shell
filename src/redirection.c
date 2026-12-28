@@ -45,8 +45,45 @@ int apply_redirection(Redirection *redirection, RedirectionState *state)
     if(redirection->output_file != NULL)
     {
         state->saved_stdout = dup(STDOUT_FILENO);
-    
+
         if(state->saved_stdout == -1)
+        {
+            perror("cinder: dup");
+            return -1;
+        }
+
+        int flags = O_WRONLY | O_CREAT;
+
+        if(redirection->append)
+            flags |= O_APPEND;
+        else
+            flags |= O_TRUNC;
+
+        int output_fd = open(redirection->output_file, flags, 0644);
+
+        if(output_fd == -1)
+        {
+            perror("cinder: open");
+            return -1;
+        }
+
+        if(dup2(output_fd, STDOUT_FILENO) == -1)
+        {
+            perror("cinder: dup2");
+            close(output_fd);
+            return -1;
+        }
+
+        close(output_fd);
+    }
+
+    if(redirection->error_file != NULL)
+    {
+        fflush(stderr);
+    
+        state->saved_stderr = dup(STDERR_FILENO);
+    
+        if(state->saved_stderr == -1)
         {
             perror("cinder: dup");
             return -1;
@@ -54,27 +91,27 @@ int apply_redirection(Redirection *redirection, RedirectionState *state)
     
         int flags = O_WRONLY | O_CREAT;
     
-        if(redirection->append)
+        if(redirection->error_append)
             flags |= O_APPEND;
         else
             flags |= O_TRUNC;
     
-        int output_fd = open(redirection->output_file, flags, 0644);
+        int error_fd = open(redirection->error_file, flags, 0644);
     
-        if(output_fd == -1)
+        if(error_fd == -1)
         {
             perror("cinder: open");
             return -1;
         }
     
-        if(dup2(output_fd, STDOUT_FILENO) == -1)
+        if(dup2(error_fd, STDERR_FILENO) == -1)
         {
             perror("cinder: dup2");
-            close(output_fd);
+            close(error_fd);
             return -1;
         }
     
-        close(output_fd);
+        close(error_fd);
     }
 
     return 0;
