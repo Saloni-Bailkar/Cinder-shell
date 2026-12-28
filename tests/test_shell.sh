@@ -85,4 +85,27 @@ output=$(run_shell 'sleep 1 &' 'exit')
 assert_contains "$output" "Started background process"
 
 
+
+# Test 12: Error append redirection
+output=$(run_shell 'ls missing_one 2> errors.txt' 'ls missing_two 2>> errors.txt' 'cat errors.txt' 'exit')
+assert_contains "$output" "missing_one"
+assert_contains "$output" "missing_two"
+
+# Test 13: Failed input redirection
+output=$(run_shell 'cat < missing_file' 'echo shell_still_works' 'exit')
+assert_contains "$output" "shell_still_works"
+
+# Test 14: Invalid pipeline syntax
+output=$(run_shell 'echo hello || wc -l' 'echo $?' 'exit')
+assert_contains "$output" "2"
+
+# Test 15: Builtin isolation inside pipeline
+output=$(run_shell 'cd / | cat' 'pwd' 'exit')
+assert_contains "$output" "$TEMP_DIR"
+
+# Test 16: Background pipeline does not block the shell
+output=$(run_shell 'sleep 1 | cat &' 'echo background_pipeline_works' 'exit')
+assert_contains "$output" "background_pipeline_works"
+
+
 echo "All Cinder shell tests passed!"
