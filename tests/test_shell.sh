@@ -67,4 +67,22 @@ assert_contains "$output" "banana"
 output=$(run_shell 'echo hello | wc -l' 'exit')
 assert_contains "$output" "1"
 
+
+# Test 8: Quoted arguments
+output=$(run_shell 'echo "hello | world"' 'exit')
+assert_contains "$output" "hello | world"
+
+# Test 9: Environment variable expansion
+output=$(run_shell 'export CINDER_TEST=working' 'echo $CINDER_TEST' 'exit')
+assert_contains "$output" "working"
+
+# Test 10: Error redirection
+output=$(run_shell 'ls nonexistent_file 2> errors.txt' 'cat errors.txt' 'exit')
+assert_contains "$output" "nonexistent_file"
+
+# Test 11: Background execution
+output=$(run_shell 'sleep 1 &' 'exit')
+assert_contains "$output" "Started background process"
+
+
 echo "All Cinder shell tests passed!"
