@@ -5,6 +5,7 @@
 #include "builtins.h"
 #include "signals.h"
 #include "pipeline.h"
+#include "redirection.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -193,207 +194,16 @@ int main(void)
                 free(storage);
                 continue;
             }
-
-            int saved_stdin = -1;
-            int saved_stdout = -1;
-            int saved_stderr = -1;
-
-            int input_fd = -1;
-            int output_fd = -1;
-            int error_fd = -1;
-
-            if(redirection.input_file != NULL)
+           
+            RedirectionState redirection_state = { -1, -1, -1};
+            
+            if(apply_redirection(&redirection, &redirection_state) == -1)
             {
-                saved_stdin = dup(STDIN_FILENO);
-
-                if(saved_stdin == -1)
-                {
-                    perror("cinder: dup");
-                    free(storage);
-                    last_status = 1;
-                    continue;
-                }
-            
-                input_fd = open(redirection.input_file, O_RDONLY);
-            
-                if(input_fd == -1)
-                {
-                    perror("cinder: open");
-                    close(saved_stdin);
-                    free(storage);
-                    last_status = 1;
-                    continue;
-                }
-            
-                if(dup2(input_fd, STDIN_FILENO) == -1)
-                {
-                    perror("cinder: dup2");
-                    close(input_fd);
-                    close(saved_stdin);
-                    free(storage);
-                    last_status = 1;
-                    continue;
-                }
-            
-                close(input_fd);
+                last_status = -1;
+                free(storage);
+                continue;
             }
-
-            if(redirection.output_file != NULL)
-            {
-                fflush(stdout);
-                saved_stdout = dup(STDOUT_FILENO);
-
-                if(saved_stdout == -1)
-                {
-                    perror("cinder: dup");
-
-                    if(saved_stdin != -1)
-                    {
-                        dup2(saved_stdin, STDIN_FILENO);
-                        close(saved_stdin);
-                    }
-
-                    free(storage);
-                    last_status = 1;
-                    continue;
-                }
-
-                int flags = O_WRONLY | O_CREAT;
-
-                if(redirection.append)
-                {
-                    flags |= O_APPEND;
-                }
-                else
-                {
-                    flags |= O_TRUNC;
-                }
-
-                output_fd = open(redirection.output_file, flags, 0644);
-
-                if(output_fd == -1)
-                {
-                    perror("cinder: open");
-                    close(saved_stdout);
-
-                    if(saved_stdin != -1)
-                    {
-                        dup2(saved_stdin, STDIN_FILENO);
-                        close(saved_stdin);
-                    }
-
-                    free(storage);
-                    last_status = 1;
-                    continue;
-                }
-
-                if(dup2(output_fd, STDOUT_FILENO) == -1)
-                {
-                    perror("cinder: dup2");
-                    close(output_fd);
-                    close(saved_stdout);
-
-                    if(saved_stdin != -1)
-                    {
-                        dup2(saved_stdin, STDIN_FILENO);
-                        close(saved_stdin);
-                    }
-
-                    free(storage);
-                    last_status = 1;
-                    continue;
-                }
-
-                close(output_fd);
-            }
-
-            if(redirection.error_file != NULL)
-            {
-                fflush(stderr);
-                saved_stderr = dup(STDERR_FILENO);
-
-                if(saved_stderr == -1)
-                {
-                    perror("cinder: dup");
-
-                    if(saved_stdin != -1)
-                    {
-                        dup2(saved_stdin, STDIN_FILENO);
-                        close(saved_stdin);
-                    }
-
-                    if(saved_stdout != -1)
-                    {
-                        dup2(saved_stdout, STDOUT_FILENO);
-                        close(saved_stdout);
-                    }
-
-                    free(storage);
-                    last_status = 1;
-                    continue;
-                }
-
-                int flags = O_WRONLY | O_CREAT;
-
-                if(redirection.error_append)
-                {
-                    flags |= O_APPEND;
-                }
-                else
-                {
-                    flags |= O_TRUNC;
-                }
-
-                error_fd = open(redirection.error_file, flags, 0644);
-
-                if(error_fd == -1)
-                {
-                    perror("cinder: open");
-                    close(saved_stderr);
-
-                    if(saved_stdin != -1)
-                    {
-                        dup2(saved_stdin, STDIN_FILENO);
-                        close(saved_stdin);
-                    }
-                    
-                    if(saved_stdout != -1)
-                    {
-                        dup2(saved_stdout, STDOUT_FILENO);
-                        close(saved_stdout);
-                    }
-
-                    free(storage);
-                    last_status = 1;
-                    continue;
-                }
-                
-                if(dup2(error_fd, STDERR_FILENO) == -1)
-                {
-                    perror("cinder: dup2");
-                    close(error_fd);
-                    close(saved_stderr);
-
-                    if(saved_stdin != -1)
-                    {
-                        dup2(saved_stdin, STDIN_FILENO);
-                        close(saved_stdin);
-                    }
-
-                    if(saved_stdout != -1)
-                    {
-                        dup2(saved_stdout, STDOUT_FILENO);
-                        close(saved_stdout);
-                    }
-
-                    free(storage);
-                    last_status = 1;
-                    continue;
-                }
-            
-                close(error_fd);
-            }
-            
+           
             pid_t background_pid = -1;
             
 
@@ -470,41 +280,9 @@ int main(void)
 
             }
 
-            if(saved_stdin != -1)
+            if(restore_redirection(&redirection_state) == -1)
             {
-                if(dup2(saved_stdin, STDIN_FILENO) == -1)
-                {
-                    perror("cinder: restore stdin");
-                    last_status = 1;
-                }
-
-                close(saved_stdin);
-            }
-
-            if(saved_stdout != -1)
-            {
-                fflush(stdout);
-
-                if(dup2(saved_stdout, STDOUT_FILENO) == -1)
-                {
-                    perror("cinder: restore stdout");
-                    last_status = 1;
-                }
-
-                close(saved_stdout);
-            }
-
-            if(saved_stderr != -1)
-            {
-                fflush(stderr);
-
-                if(dup2(saved_stderr, STDERR_FILENO) == -1)
-                {
-                    perror("cinder: restore stderr");
-                    last_status = 1;
-                }
-
-                close(saved_stderr);
+                last_status = -1;
             }
 
             if(background_pid > 0)
