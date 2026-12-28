@@ -52,22 +52,18 @@ int main(void)
     {
         reap_background_children();
         
+        sigint_received = 0;
+
         printf("cinder> ");
         fflush(stdout);
 
-        sigint_received = 0;
 
+        errno = 0;
         length = getline(&line, &capacity, stdin);
 
         if(length == -1)
         {
-            if(sigint_received)
-            {
-                clearerr(stdin);
-                continue;
-            }
-
-            if(errno == EINTR)
+            if(sigint_received || errno == EINTR)
             {
                 clearerr(stdin);
                 continue;
