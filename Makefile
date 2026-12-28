@@ -8,7 +8,7 @@ TARGET = cinder
 SRC = $(wildcard src/*.c)
 OBJ = $(SRC:.c=.o)
 
-.PHONY: all clean
+.PHONY: all clean test
 
 all: $(TARGET)
 
@@ -20,3 +20,6 @@ src/%.o: src/%.c
 
 clean:
 	rm -f $(OBJ) $(TARGET)
+
+test: $(TARGET)
+	bash tests/test_shell.sh ./$(TARGET)
