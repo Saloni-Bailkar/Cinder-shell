@@ -435,7 +435,7 @@ int execute_pipeline(
 
     for(int i = 0; i < command_count; i++)
     {
-        int status = 0;
+
         while(waitpid(pids[i], &statuses[i], 0) == -1)
         {
             if(errno == EINTR)
@@ -448,7 +448,6 @@ int execute_pipeline(
             break;
         }
 
-        statuses[i] = status;
     }
 
     if(wait_error)

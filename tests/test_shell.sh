@@ -104,8 +104,31 @@ output=$(run_shell 'cd / | cat' 'pwd' 'exit')
 assert_contains "$output" "$TEMP_DIR"
 
 # Test 16: Background pipeline does not block the shell
-output=$(run_shell 'sleep 1 | cat &' 'echo background_pipeline_works' 'exit')
+start=$SECONDS
+
+output=$(run_shell \
+    'sleep 3 | cat > /dev/null &' \
+    'echo background_pipeline_works' \
+    'exit')
+
+elapsed=$((SECONDS - start))
+
 assert_contains "$output" "background_pipeline_works"
+
+if [ "$elapsed" -ge 3 ]; then
+    echo "FAIL: Background pipeline blocked the shell"
+    exit 1
+fi
+
+echo "PASS: Background pipeline executed without blocking"
+
+# Test 17: Pipeline exit status - last command succeeds
+output=$(run_shell 'false | true' 'echo $?' 'exit')
+assert_contains "$output" "0"
+
+# Test 18: Pipeline exit status - last command fails
+output=$(run_shell 'true | false' 'echo $?' 'exit')
+assert_contains "$output" "1"
 
 
 echo "All Cinder shell tests passed!"
